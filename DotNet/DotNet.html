@@ -604,6 +604,13 @@ ret</pre>
         <span class="box">first call to Work()<small>JIT → machine code</small></span><span class="arr">→</span>
         <span class="box">CPU runs it</span>
       </div>
+      <div class="note key"><span class="tag">The 3 steps · who does what</span><ol class="plain">
+        <li><b>C# compiler (Roslyn)</b>, at <b>build time</b>: converts your C# code into <b>IL</b> and saves it in the DLL. <i>Not the CLR: the CLR is not running yet.</i></li>
+        <li><b>JIT compiler</b> (part of the <b>CLR</b>), at <b>run time</b>: converts the IL of each method into <b>machine code</b> on that method's first call.</li>
+        <li><b>CPU</b>: runs the machine code. Later calls reuse the same machine code.</li>
+      </ol>
+      <p style="margin-top:6px"><code>C# code</code> → (compiler) → <code>IL in DLL</code> → (CLR's JIT) → <code>machine code</code> → (CPU runs it)</p></div>
+
       <h3>Why not compile straight to machine code?</h3>
       <p>Machine code works on only one OS and CPU type. Because the DLL holds IL, <b>the same DLL runs on Windows, Linux, Mac, x64 or ARM</b>, and the JIT produces the right machine code wherever it runs.</p>
 
