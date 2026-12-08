@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>.NET Fundamentals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a blueprint sheet. Sticky chapter rail on the left (top bar on phones), one reading column, drafting-grid background, code and memory diagrams as "drawings". */
+:root {
+  --bg: #eef3f8;
+  --sheet: #ffffff;
+  --grid: rgba(37, 84, 160, 0.07);
+  --fg: #172235;
+  --muted: #5a6880;
+  --line: #d3dce8;
+  --accent: #2554a0;
+  --accent-soft: #e3ecf8;
+  --warn: #b25e09;
+  --warn-soft: #fbf0e2;
+  --ok: #1d7a4c;
+  --ok-soft: #e2f3ea;
+  --bad: #b42b39;
+  --bad-soft: #fbe6e8;
+  --code-bg: #f4f7fb;
+  --kw: #6b38b5;
+  --ty: #0f7a86;
+  --str: #a14d0b;
+  --com: #7a8699;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1524; --sheet: #121c2f; --grid: rgba(120, 165, 235, 0.06);
+    --fg: #e3eaf5; --muted: #93a1b8; --line: #263450;
+    --accent: #7eaaf0; --accent-soft: #1a2a48;
+    --warn: #f0a75a; --warn-soft: #33240f;
+    --ok: #5fcf95; --ok-soft: #12301f;
+    --bad: #f07a86; --bad-soft: #3a1a20;
+    --code-bg: #0f1828; --kw: #c49af5; --ty: #5fd0dc; --str: #f0b27a; --com: #6f7d95;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1524; --sheet: #121c2f; --grid: rgba(120, 165, 235, 0.06);
+  --fg: #e3eaf5; --muted: #93a1b8; --line: #263450;
+  --accent: #7eaaf0; --accent-soft: #1a2a48;
+  --warn: #f0a75a; --warn-soft: #33240f;
+  --ok: #5fcf95; --ok-soft: #12301f;
+  --bad: #f07a86; --bad-soft: #3a1a20;
+  --code-bg: #0f1828; --kw: #c49af5; --ty: #5fd0dc; --str: #f0b27a; --com: #6f7d95;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.wrap {
+  max-width: 1120px; margin: 0 auto;
+  padding-inline: 16px; padding-block: 24px 64px;
+  display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px;
+}
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+
+/* rail */
+nav.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; }
+@media (min-width: 861px) {
+  nav.rail { max-height: calc(100vh - env(safe-area-inset-top, 0px) - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: 4px; }
+}
+nav.rail .grp-l { font: 600 10.5px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 12px 10px 4px; }
+@media (max-width: 860px) { nav.rail .grp-l { display: none; } }
+nav.rail .label { font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+nav.rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: ch; }
+nav.rail a {
+  display: flex; gap: 10px; align-items: baseline; text-decoration: none; color: var(--muted);
+  padding: 5px 10px; border-radius: 6px; font-size: 14px; line-height: 1.35;
+}
+nav.rail a span { font: 12px var(--font-mono); color: var(--accent); min-width: 18px; font-variant-numeric: tabular-nums; }
+nav.rail a:hover, nav.rail a.active { background: var(--accent-soft); color: var(--fg); }
+nav.rail a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) {
+  nav.rail { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 8px; margin-inline: -16px; padding-inline: 16px; border-bottom: 1px solid var(--line); }
+  nav.rail .label { display: none; }
+  nav.rail ol { display: flex; overflow-x: auto; gap: 4px; scrollbar-width: none; }
+  nav.rail a { white-space: nowrap; }
+}
+
+main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+
+/* hero */
+.hero { padding-block: 8px 4px; }
+.eyebrow { font: 600 12px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+h1 {
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(36px, 6vw, 60px);
+  line-height: 1.02; letter-spacing: -0.02em; margin: 12px 0 14px; text-wrap: balance;
+}
+.hero p { max-width: 62ch; color: var(--muted); margin: 0; font-size: 17px; }
+.cast { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.cast .who {
+  font: 500 13px var(--font-mono); padding: 6px 12px; border: 1.5px dashed var(--accent);
+  border-radius: 4px; color: var(--accent); background: var(--sheet);
+}
+.cast .who b { font-weight: 600; }
+
+/* chapters */
+section.ch {
+  background: var(--sheet); border: 1px solid var(--line); border-radius: 10px;
+  padding: clamp(18px, 3vw, 32px); scroll-margin-top: 72px; min-width: 0;
+}
+.ch-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.ch-no { font: 600 13px var(--font-mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 3.4vw, 34px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-weight: 700; font-size: 19px; margin: 26px 0 8px; }
+.lede { font-size: 18px; max-width: 64ch; margin: 10px 0 0; }
+p { max-width: 68ch; }
+.ch p, .ch li { max-width: 68ch; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.grid2 > * { min-width: 0; }
+
+pre.cs {
+  margin: 14px 0 0; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line);
+  border-radius: 8px; overflow-x: auto; font: 13.5px/1.55 var(--font-mono); color: var(--fg); tab-size: 4;
+}
+pre.out { margin: 14px 0 0; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; font: 13.5px/1.55 var(--font-mono); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.logic { display: inline-block; font: 700 12px/1 var(--font-mono); letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+.logic.and { color: var(--ovr); background: var(--ovr-soft); border: 1px solid var(--ovr); }
+.logic.or { color: var(--ok); background: var(--ok-soft); border: 1px solid var(--ok); }
+pre.cs .k { color: var(--kw); font-weight: 600; }
+pre.cs .t { color: var(--ty); }
+pre.cs .s { color: var(--str); }
+pre.cs .c { color: var(--com); font-style: italic; }
+.file { font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 -8px; }
+
+/* callouts */
+.note { margin-top: 16px; padding: 12px 16px; border-radius: 8px; border: 1px solid; max-width: 72ch; }
+.note .tag { display: block; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.note p { margin: 0; }
+.note.fix { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.note.fix .tag { color: var(--warn); }
+.note.key { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.note.key .tag { color: var(--accent); }
+
+/* interview reveal */
+.qa { margin-top: 18px; display: grid; gap: 8px; }
+.qa > .label { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+details { border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 600; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "Q"; font: 600 12px var(--font-mono); color: var(--accent); }
+details[open] summary { border-bottom: 1px dashed var(--line); }
+details .a { padding: 10px 14px 12px 34px; }
+details .a p { margin: 0 0 6px; }
+
+/* memory diagram */
+.mem { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; margin-top: 16px; align-items: stretch; }
+@media (max-width: 560px) { .mem { grid-template-columns: minmax(0, 1fr); } }
+.zone { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+.zone .zl { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.ref, .obj { font: 13px/1.4 var(--font-mono); border-radius: 6px; padding: 8px 10px; }
+.ref { background: var(--code-bg); border: 1px solid var(--line); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ref em { font-style: normal; color: var(--accent); }
+.obj { background: var(--accent-soft); border: 1.5px solid var(--accent); margin-bottom: 8px; }
+.obj b { display: block; color: var(--accent); margin-bottom: 4px; }
+.obj .dim { color: var(--muted); }
+
+/* tables */
+.tbl { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+
+/* access matrix */
+.am-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.chip {
+  font: 500 13px var(--font-mono); padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--sheet); color: var(--fg);
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sheet); }
+.am-world { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+@media (max-width: 560px) { .am-world { grid-template-columns: minmax(0, 1fr); } }
+.asm { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.asm .zl { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.spot { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); font-size: 14px; transition: background .2s, border-color .2s; }
+.spot .st { font: 600 12px var(--font-mono); white-space: nowrap; }
+.spot.yes { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.spot.yes .st { color: var(--ok); }
+.spot.no { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.spot.no .st { color: var(--bad); }
+.am-say { margin-top: 12px; font-size: 15px; }
+
+/* polymorphism lab */
+.lab { margin-top: 16px; border: 1.5px solid var(--accent); border-radius: 10px; overflow: hidden; }
+.lab-bar { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 14px; background: var(--accent-soft); align-items: center; }
+.lab-bar .grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lab-bar .gl { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.lab-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; }
+@media (max-width: 640px) { .lab-body { grid-template-columns: minmax(0, 1fr); } }
+.lab-body pre.cs { margin: 0; border: 0; border-radius: 0; height: 100%; }
+.console { padding: 14px 16px; background: var(--sheet); border-left: 1px solid var(--line); font: 13.5px/1.5 var(--font-mono); min-width: 0; }
+@media (max-width: 640px) { .console { border-left: 0; border-top: 1px solid var(--line); } }
+.console .zl { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.console .out { font-size: 16px; font-weight: 600; color: var(--ok); }
+.console .why { font-family: var(--font-body); font-size: 14px; color: var(--muted); margin-top: 10px; }
+
+/* ctor order */
+.steps { display: grid; gap: 8px; margin-top: 14px; counter-reset: s; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.steps li::before { counter-increment: s; content: counter(s); font: 600 12px/22px var(--font-mono); text-align: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--sheet); }
+
+/* quiz */
+.quiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
+.qcard { min-width: 0; }
+.qcard { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.qcard .qt { font-weight: 600; margin: 0 0 10px; }
+.qcard pre.cs { margin: 0 0 10px; }
+.opts { display: grid; gap: 6px; }
+.opt {
+  text-align: left; font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--sheet); color: var(--fg);
+}
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt.right { background: var(--ok-soft); border-color: var(--ok); }
+.opt.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.opt:disabled { cursor: default; }
+.explain { margin-top: 10px; font-size: 14.5px; color: var(--muted); }
+.score { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 8px; background: var(--accent-soft); font-weight: 600; }
+.score .n { font: 700 22px var(--font-display); font-variant-numeric: tabular-nums; }
+.btn { font: 600 14px var(--font-body); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--sheet); color: var(--accent); cursor: pointer; }
+
+.road { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.road span { font: 13px var(--font-mono); padding: 5px 10px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); }
+footer { color: var(--muted); font-size: 13px; text-align: left; }
+</style>
+<style>
+.ch ul, .ch ol.plain { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 2px; }
+.ch ul li::marker { color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid; }
+.lg-notes { background: var(--sheet); border-color: var(--fg) !important; }
+.lg-add { background: var(--accent-soft); border-color: var(--accent) !important; }
+.lg-fix { background: var(--warn-soft); border-color: var(--warn) !important; }
+h4 { font-family: var(--font-display); font-weight: 700; font-size: 16px; margin: 18px 0 4px; color: var(--fg); }
+.add { margin-top: 14px; padding: 14px 16px; border-radius: 8px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); min-width: 0; }
+.add > .tag { display: block; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.add pre.cs { background: var(--sheet); }
+.add .mem { margin-top: 10px; }
+.add .zone { background: var(--sheet); }
+.add p:last-child { margin-bottom: 0; }
+.quote { font-style: italic; border-left: 3px solid var(--accent); padding-left: 14px; margin: 12px 0; max-width: 68ch; }
+.meta { background: var(--code-bg); border: 1.5px dashed var(--muted); }
+.meta b { color: var(--muted) !important; }
+.arrow-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 13px var(--font-mono); margin-top: 10px; }
+.arrow-row span.box { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--sheet); }
+.ok { color: var(--ok); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
+</style>
+
+<style>
+.tree-key { color: var(--muted); font-size: 15px; }
+.itypes { display: grid; gap: 14px; margin-top: 12px; }
+.itype { border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.itype > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.itype h4 { margin: 0; font-size: 18px; flex: 1 1 auto; }
+.inum { font: 700 13px/26px var(--font-mono); width: 26px; height: 26px; text-align: center; border-radius: 50%; background: var(--accent); color: var(--sheet); flex: none; }
+.badge { font: 600 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.badge.yes { background: var(--ok-soft); color: var(--ok); }
+.badge.part { background: var(--warn-soft); color: var(--warn); }
+.addtag { font: 600 10px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); background: var(--accent-soft); padding: 2px 6px; border-radius: 4px; font-style: normal; vertical-align: middle; }
+.imean { font-size: 17px; margin: 10px 0 0; }
+.isa { color: var(--muted); font-size: 15px; margin: 4px 0 0; text-align: center; max-width: none; }
+.tree { display: flex; flex-direction: column; align-items: center; margin: 16px 0 10px; overflow-x: auto; padding-bottom: 4px; }
+.tree .node { font: 600 13.5px var(--font-mono); padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--fg); text-align: center; white-space: nowrap; }
+.tree .node small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.tree .node.child { background: var(--sheet); border-width: 2px; }
+.tree .node.iface { border-style: dashed; background: var(--sheet); color: var(--accent); }
+.tree .node.bad { border-color: var(--bad); background: var(--bad-soft); }
+.tree .node.inline { display: inline-block; padding: 2px 8px; font-size: 12px; }
+.vline { width: 2px; height: 18px; background: var(--accent); flex: none; }
+.kids, .parents { display: flex; justify-content: center; }
+.kid, .par { position: relative; padding: 18px 8px 0; display: flex; flex-direction: column; align-items: center; }
+.par { padding: 0 8px 18px; }
+.kid::before, .par::before { content: ""; position: absolute; left: 50%; width: 2px; height: 18px; background: var(--accent); transform: translateX(-1px); }
+.kid::before { top: 0; } .par::before { bottom: 0; }
+.kid::after, .par::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); }
+.kid::after { top: 0; } .par::after { bottom: 0; }
+.kid:first-child::after, .par:first-child::after { left: 50%; }
+.kid:last-child::after, .par:last-child::after { right: 50%; }
+.kid:only-child::after, .par:only-child::after { display: none; }
+.join { align-self: stretch; display: flex; justify-content: center; }
+.tree .join { height: 18px; width: 50%; border: 2px solid var(--accent); border-top: 0; border-radius: 0 0 8px 8px; align-self: center; max-width: 220px; }
+.side { font: 12px var(--font-body); color: var(--muted); margin-top: 6px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 700px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.mini { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+.mini-l { font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+.mini pre.cs { font-size: 12.5px; }
+.mini .tree .node { font-size: 12px; padding: 6px 8px; }
+.mini .par { padding-inline: 4px; }
+td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-weight: 600; }
+</style>
+
+<style>
+:root { --ovr: #b3305d; --ovr-soft: #fbe8ef; --gold: #9a6a00; --gold-soft: #fdf3d6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ovr: #f08ab0; --ovr-soft: #3a1828; --gold: #f2c55c; --gold-soft: #33280c; } }
+:root[data-theme="dark"] { --ovr: #f08ab0; --ovr-soft: #3a1828; --gold: #f2c55c; --gold-soft: #33280c; }
+.sheet-fig { margin-top: 22px; border: 1.5px solid var(--line); border-radius: 12px; padding: 16px; background: var(--sheet); min-width: 0; }
+.fig-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 6px; }
+.fig-head h4 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+.fig-tag { font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.an { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--bad); color: var(--bad); font: 600 12px var(--font-mono); flex: none; }
+/* annotated class */
+.anno { display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 4px; }
+.anno-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.anno-row:last-child { border-bottom: 0; }
+.anno-l { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; padding-left: 10px; position: relative; }
+.anno-l b { color: var(--bad); font-family: var(--font-display); font-size: 16px; }
+.anno-l > span:not(.an) { grid-column: 2; color: var(--ok); font-size: 14px; line-height: 1.4; }
+.anno-l .side-note { grid-column: 1 / -1; margin-top: 8px; font-style: normal; font-size: 13px; border: 1.5px solid var(--accent); border-radius: 6px; padding: 8px 10px; color: var(--fg); background: var(--accent-soft); }
+.anno-row pre.cs { margin: 0; }
+.anno-top, .anno-bot { margin: 10px 0 !important; }
+@media (max-width: 640px) { .anno-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+/* stack heap */
+.sh-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; padding: 14px 0; border-bottom: 1px dashed var(--line); }
+@media (max-width: 640px) { .sh-row { grid-template-columns: minmax(0, 1fr); } }
+.sh-row > * { min-width: 0; }
+.sh-h { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px !important; }
+.sh-fig { display: grid; justify-items: center; gap: 6px; }
+.sh-fig .zl, .zl { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.stackbox { border: 2px solid var(--fg); border-top: 2px dashed var(--muted); padding: 4px; min-width: 150px; display: grid; gap: 4px; }
+.frame { border: 1.5px solid var(--fg); display: grid; text-align: center; font: 14px var(--font-mono); }
+.frame b { padding: 4px; border-bottom: 1px dashed var(--muted); }
+.frame span { padding: 4px; }
+.frame.top { background: var(--accent-soft); }
+.cap { color: var(--muted); font-size: 14px; margin: 4px 0 0; text-align: center; }
+.mem.tight { margin-top: 0; width: 100%; }
+.ipoints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1.5px solid var(--accent); border-radius: 10px; padding: 6px 4px; }
+.ipoints ul + ul { border-left: 1px solid var(--line); }
+@media (max-width: 560px) { .ipoints { grid-template-columns: minmax(0, 1fr); } .ipoints ul + ul { border-left: 0; } }
+.trick { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+.cloud { border: 2px solid; border-radius: 40px 50px 44px 52px / 36px 30px 40px 34px; padding: 14px 26px; text-align: center; font-size: 16px; line-height: 1.5; }
+.cloud b { display: block; font: 700 22px var(--font-display); }
+.cloud.st { border-color: var(--ok); } .cloud.st b { color: var(--ok); }
+.cloud.hp { border-color: var(--ovr); } .cloud.hp b { color: var(--ovr); }
+.trick-arrow { font-size: 26px; color: var(--muted); }
+/* hiding vs overriding */
+.vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+@media (max-width: 760px) { .vs { grid-template-columns: minmax(0, 1fr); } }
+.vs > * { min-width: 0; }
+.vs-col.hide { --c: var(--accent); --cs: var(--accent-soft); }
+.vs-col.ovr, .vtc.ovr { --c: var(--ovr); --cs: var(--ovr-soft); }
+.vtc.hide { --c: var(--accent); --cs: var(--accent-soft); }
+.vs-title { color: var(--c); margin: 0 0 4px !important; }
+.vs-col pre.cs { font-size: 12.5px; }
+.vs-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+@media (max-width: 480px) { .vs-run { grid-template-columns: minmax(0, 1fr); } }
+.vs-out { border: 2px solid var(--c); border-radius: 8px; padding: 8px 14px; margin-top: 10px; width: fit-content; }
+.vs-out span { display: block; font: 600 11px var(--font-mono); text-transform: uppercase; color: var(--c); }
+.vs-out b { font: 600 16px var(--font-mono); color: var(--c); white-space: nowrap; }
+.band { margin: 18px auto 0; width: fit-content; max-width: 100%; border: 1.5px solid var(--accent); border-radius: 6px; padding: 4px 12px; font: 600 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-align: center; }
+.band.small { margin: 0 0 10px; border-color: var(--c, var(--accent)); color: var(--c, var(--accent)); }
+.vs-col .mem { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); margin-top: 0; }
+.vs-col .zone { border-color: var(--c); }
+.vs-col .ref { border-color: var(--c); }
+.vs-col .ref em { color: var(--c); }
+.part { border: 1.5px solid var(--ok); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font: 12px/1.45 var(--font-mono); display: grid; }
+.part b { color: var(--ok); font-family: var(--font-body); font-size: 13px; }
+.part code { background: none; border: 0; padding: 0; color: var(--c); }
+.part small { color: var(--muted); font-size: 11px; }
+.resolve { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (max-width: 480px) { .resolve { grid-template-columns: minmax(0, 1fr); } }
+.rbox { border: 1.5px solid var(--c); border-radius: 8px; padding: 10px; min-width: 0; overflow-wrap: anywhere; }
+.rh { font: 600 13px var(--font-body); color: var(--c); text-align: center; margin-bottom: 6px; }
+.flow { display: grid; justify-items: center; text-align: center; gap: 2px; font-size: 13px; line-height: 1.4; }
+.flow i { font-style: normal; color: var(--c); }
+.flow code { font-size: 12px; }
+.flow .hit { border: 1.5px solid var(--c); background: var(--cs); border-radius: 6px; padding: 4px 8px; font-weight: 600; }
+.yn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 6px; width: 100%; }
+.yn > div { display: grid; gap: 4px; justify-items: center; font-size: 12px; }
+.yn em { font: 600 11px var(--font-mono); font-style: normal; padding: 1px 8px; border-radius: 4px; }
+.yn em.y { color: var(--ok); border: 1px solid var(--ok); } .yn em.n { color: var(--bad); border: 1px solid var(--bad); }
+.keypt { margin-top: 10px; border: 1.5px solid var(--kw); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: var(--kw); text-align: center; }
+.keypt b:first-child { display: block; font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; }
+.summ { margin-top: 10px; border: 1.5px solid var(--c); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: var(--c); }
+.vs.bottom { border-top: 1.5px solid var(--line); padding-top: 14px; margin-top: 18px; }
+.golden { margin-top: 10px; background: var(--gold-soft); border: 1.5px solid var(--gold); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.golden b { display: block; color: var(--gold); text-decoration: underline; }
+.vt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vtc { display: grid; justify-items: center; gap: 4px; border: 1.5px solid var(--c); border-radius: 8px; padding: 10px; font: 13px var(--font-mono); text-align: center; }
+.vtc .zl { color: var(--c); }
+.vtt { font-weight: 600; color: var(--c); }
+.vtc i { font-style: normal; color: var(--c); }
+.vtm { border: 1.5px solid var(--c); background: var(--cs); border-radius: 6px; padding: 4px 8px; }
+</style>
+
+<style>
+.newtag { font: 600 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--ok); background: var(--ok-soft); padding: 3px 8px; border-radius: 999px; }
+.lg-new { background: var(--ok-soft); border-color: var(--ok) !important; }
+.rel-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+@media (max-width: 720px) { .rel-strip { grid-template-columns: minmax(0, 1fr); } }
+.rel { border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+.rel p { margin: 8px 0 0; font-size: 14px; }
+.rel-k { font: 700 16px var(--font-display); margin-bottom: 10px; }
+.rel-d { display: flex; align-items: center; gap: 0; }
+.rel-d .node { font: 600 12px var(--font-mono); padding: 6px 8px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent-soft); white-space: nowrap; }
+.ln { flex: 1 1 auto; min-width: 24px; height: 2px; background: var(--fg); position: relative; }
+.ln.agg::before, .ln.comp::before { content: ""; position: absolute; left: -1px; top: 50%; width: 10px; height: 10px; transform: translateY(-50%) rotate(45deg); border: 2px solid var(--fg); background: var(--sheet); }
+.ln.comp::before { background: var(--fg); }
+.solid-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+@media (max-width: 640px) { .solid-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sl { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 12px 6px; border-radius: 10px; border: 1.5px solid var(--accent); text-decoration: none; color: var(--fg); background: var(--accent-soft); }
+.sl b { font: 800 30px/1 var(--font-display); color: var(--accent); }
+.sl span { font-size: 13px; line-height: 1.3; }
+.sl:hover { background: var(--sheet); }
+.principle { border-top: 1.5px solid var(--line); margin-top: 22px; padding-top: 4px; scroll-margin-top: 72px; }
+.principle h3 { display: flex; gap: 10px; align-items: center; }
+.pl { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--accent); color: var(--sheet); font: 800 20px var(--font-display); flex: none; }
+.pdef { font-size: 17px; margin: 0; }
+.bad-good { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.vs.stack { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .bad-good { grid-template-columns: minmax(0, 1fr); } }
+.bad-good > div { min-width: 0; }
+.bad-good pre.cs { font-size: 12.5px; margin-top: 6px; }
+.bg-l { font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
+.bg-l.no { color: var(--bad); } .bg-l.ok { color: var(--ok); }
+.ans { background: var(--code-bg); border-left: 3px solid var(--ok); padding: 8px 12px; border-radius: 0 6px 6px 0; margin-top: 12px; font-size: 15px; }
+.life { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 720px) { .life { grid-template-columns: minmax(0, 1fr); } }
+.lc { border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.lc > b { font: 700 18px var(--font-display); color: var(--accent); }
+.lc-sub { display: block; font: 12px var(--font-mono); color: var(--muted); }
+.lc p { margin: 8px 0 0; font-size: 14.5px; }
+.lc .lc-use { color: var(--muted); }
+.checklist { columns: 2 260px; column-gap: 24px; margin-top: 12px; padding: 0; list-style: none; }
+.checklist li { break-inside: avoid; padding: 3px 0; }
+.checklist a { color: var(--fg); text-decoration: none; border-bottom: 1px dashed var(--line); }
+.checklist a:hover { color: var(--accent); }
+.checklist .ck { color: var(--ok); font-weight: 700; margin-right: 6px; }
+</style>
+<style>
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font: 13px var(--font-mono); }
+.flow .box { padding: 8px 12px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent-soft); }
+.flow .box small { display: block; color: var(--muted); font-size: 11px; }
+.flow .arr { color: var(--muted); }
+.months { display: grid; gap: 10px; margin-top: 14px; }
+.month { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.month b { font: 600 12px var(--font-mono); color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.month.now { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 520px) { .month { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.status { font: 600 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.status.wait { color: var(--warn); background: var(--warn-soft); }
+.status.done { color: var(--ok); background: var(--ok-soft); }
+.status.todo { color: var(--muted); background: var(--code-bg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="rail" aria-label="Chapters">
+    <div class="label">Chapters</div>
+    <ol id="toc">
+      <li class="grp-l" aria-hidden="true">Plan</li>
+      <li><a href="#career"><span>00</span>Career Plan</a></li>
+      <li><a href="#how"><span>00</span>How We Learn</a></li>
+      <li><a href="#roadmap"><span>00</span>Roadmap</a></li>
+      <li class="grp-l" aria-hidden="true">Lessons</li>
+      <li><a href="#clr"><span>01</span>.NET &amp; the CLR</a></li>
+      <li><a href="#next"><span>→</span>What's Next</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">C# · .NET fundamentals · lesson by lesson</div>
+      <h1>.NET Fundamentals</h1>
+      <p>Your .NET fundamentals guide, built the same way as the OOPs guide: one topic at a time, simple first, enterprise later, with the Employee, Manager and Developer story running through every chapter. New chapters are added here after each lesson and quiz.</p>
+      <div class="cast">
+        <div class="who"><b>Employee</b> base class</div>
+        <div class="who"><b>Manager</b> : Employee</div>
+        <div class="who"><b>Developer</b> : Employee</div>
+      </div>
+      <div class="legend">
+        <span><i class="lg-notes"></i>Plain text: the lesson</span>
+        <span><i class="lg-add"></i>Blue box: example or picture</span>
+        <span><i class="lg-fix"></i>Amber box: watch out / correction</span>
+      </div>
+    </header>
+
+    <!-- 00 CAREER -->
+    <section class="ch" id="career">
+      <div class="ch-head"><span class="ch-no">00</span><h2>Career Plan: Is It a Good Choice?</h2></div>
+      <p class="lede"><b>Short answer: yes, the plan is sound.</b> Developer → DevOps → Cloud is a natural path for a .NET developer, because .NET and Azure are built to go together.</p>
+      <h3>Your question</h3>
+      <p class="quote">"Currently I am 4.5 years web developer. .NET and Angular and SQL. My main goal is to switch my career and company to get better hike, in product-based or GCC companies. I am planning to switch role like developer and DevOps both, because my long-term goal is to move to cloud-based roles. Is this good in the current and future AI era?"</p>
+      <h3>Why it works</h3>
+      <ul>
+        <li>Microsoft's own certification path follows it: <b>AZ-204</b> (Azure Developer), then <b>AZ-400</b> (DevOps Engineer Expert).</li>
+        <li>Product companies and GCCs (Global Capability Centres) pay more for engineers who can <b>build and also ship and run</b> what they build. "Developer who owns CI/CD, Docker and Azure" is exactly that profile.</li>
+      </ul>
+      <div class="note fix"><span class="tag">What to watch out for</span><ol class="plain">
+        <li><b>Don't switch as a "DevOps engineer" yet.</b> Your 4.5 years are dev experience. Switch first as a <b>Senior .NET Backend Developer with Azure + DevOps skills</b>, then grow into cloud/platform roles inside the new company. Best hike for the least risk.</li>
+        <li><b>Product/GCC interviews are harder in a different way.</b> They test DSA, deep .NET/C# (memory, async, GC), SQL and basic system design.</li>
+        <li><b>Don't spread too thin.</b> Depth first (.NET + SQL), then Azure, then DevOps. Shallow knowledge of ten tools gets rejected.</li>
+      </ol></div>
+      <h3>How AI changes it</h3>
+      <p>AI now writes CRUD code fast, so pure "write controllers and screens" roles are the most exposed. What gets <b>more</b> valuable is understanding <i>why</i> code behaves the way it does, designing systems, deploying, securing, monitoring and controlling cloud cost. Your plan moves you toward exactly those skills.</p>
+      <div class="add"><span class="tag">Addition</span><p>Learn to build AI features into .NET apps (Azure OpenAI via Microsoft Foundry, Microsoft.Extensions.AI, Agent Framework). That is a strong differentiator on a .NET + Azure resume, and it became your target role: <b>.NET Full-Stack AI Engineer</b> at a Bangalore GCC or product company.</p></div>
+    </section>
+
+    <!-- 00 HOW WE LEARN -->
+    <section class="ch" id="how">
+      <div class="ch-head"><span class="ch-no">00</span><h2>How We Learn</h2></div>
+      <p class="lede">Small sessions that fit a 10–12 hour work day: <b>45–60 min on weekdays, 3–4 hours on weekends.</b></p>
+      <h3>Every session</h3>
+      <ol class="steps">
+        <li><b>Start:</b> you tell me what you finished last time; I suggest the next topic.</li>
+        <li><b>One topic</b>, explained in simple English with an everyday analogy.</li>
+        <li><b>Tiny code</b> in the Employee / Manager / Developer story, with a diagram of what really happens.</li>
+        <li><b>Enterprise depth later</b>, only after the basics click.</li>
+        <li><b>A small hands-on task</b> in C# or SQL that fits the session.</li>
+        <li><b>3–5 interview questions</b> with polished, quotable answers.</li>
+        <li><b>Quiz:</b> you answer, I check honestly. Wrong is called wrong, with the exact misconception, a corrected example and better interview wording.</li>
+        <li><b>Capstone link:</b> where the topic shows up in the Enterprise Knowledge Assistant.</li>
+        <li><b>Saved here:</b> the finished topic is added to this guide and pushed to GitHub.</li>
+      </ol>
+      <div class="note key"><span class="tag">Rule</span><p>Strict order, one topic per session. A doubt is answered inside the current lesson, then we return to the sequence. I'll say so if something important is being skipped or we're moving too fast.</p></div>
+    </section>
+
+    <!-- 00 ROADMAP -->
+    <section class="ch" id="roadmap">
+      <div class="ch-head"><span class="ch-no">00</span><h2>The 6-Month Roadmap</h2></div>
+      <p class="lede">Goal: <b>.NET Full-Stack AI Engineer</b>. Model choice: Azure OpenAI (via Microsoft Foundry), coded through Microsoft.Extensions.AI.</p>
+      <div class="months">
+        <div class="month now"><b>Month 1</b><span>Fundamentals: C#/.NET (async/await, DI, middleware, EF Core, LINQ, SOLID), SQL (joins, CTEs, window functions, indexes, execution plans), web basics, Git, easy DSA. <i>Realistically 5–6 weeks at this pace.</i></span></div>
+        <div class="month"><b>Month 2</b><span>Azure (App Service, Functions, Key Vault, Managed Identity, Service Bus, App Insights), Docker, CI/CD with Azure DevOps YAML pipelines.</span></div>
+        <div class="month"><b>Months 3–4</b><span>GenAI core: LLM basics, prompts, structured output, tool calling, streaming, RAG (chunking, embeddings, Azure AI Search hybrid search), Microsoft.Extensions.AI, VectorData, Microsoft Agent Framework, basic Python.</span></div>
+        <div class="month"><b>Month 5</b><span>Production AI: evaluation, content safety, prompt injection, cost/latency, Entra ID and document-level security, agents, MCP.</span></div>
+        <div class="month"><b>Month 6</b><span>Interview prep: system design (incl. "design a RAG system"), medium DSA, AI-102, resume, referrals.</span></div>
+      </div>
+      <h3>Capstone: Enterprise Knowledge Assistant</h3>
+      <div class="flow">
+        <span class="box">PDF upload</span><span class="arr">→</span>
+        <span class="box">Azure Function<small>chunk + index</small></span><span class="arr">→</span>
+        <span class="box">Azure AI Search</span><span class="arr">→</span>
+        <span class="box">ASP.NET Core API<small>Agent Framework + Azure OpenAI</small></span><span class="arr">→</span>
+        <span class="box">Angular chat<small>streaming + citations</small></span>
+      </div>
+      <p>Plus Entra ID login with document-level access, an Azure DevOps pipeline with answer-quality tests, and App Insights for tokens, cost and latency.</p>
+      <h3>Month 1 lesson order</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>#</th><th>.NET track (weekdays)</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status wait">Quiz waiting</span></td></tr>
+          <tr><td>2</td><td>Compilation flow + value vs reference types, stack vs heap, GC basics</td><td><span class="status todo">Next</span></td></tr>
+          <tr><td>3</td><td>Generics, collections, delegates and lambdas</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>8</td><td>EF Core basics (DbContext, migrations, relationships, tracking)</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>9</td><td>SOLID</td><td><span class="status todo">To do</span></td></tr>
+        </tbody>
+      </table></div>
+      <p><b>SQL track</b> (alternating weekdays, T-SQL from fundamentals): SELECT/WHERE basics → joins → GROUP BY → subqueries → CTEs → window functions → indexes → execution plans.<br><b>Weekends:</b> Git, web basics (HTTP, REST, auth), easy DSA (arrays, strings, hashing).</p>
+    </section>
+
+    <!-- 01 CLR -->
+    <section class="ch lesson" id="clr">
+      <div class="ch-head"><span class="ch-no">01</span><h2>What is .NET and the CLR?</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">The base of everything. Every later topic (GC, value types, async) is something the CLR does for you.</p>
+
+      <h3>Simple version first 🍳</h3>
+      <p>Think of a <b>restaurant</b>:</p>
+      <ul>
+        <li>You (the developer) write a recipe in <b>C#</b>.</li>
+        <li>The compiler turns it into a <b>universal recipe card</b> called <b>IL</b> (Intermediate Language). Any kitchen in the chain can read it.</li>
+        <li>The <b>CLR</b> (Common Language Runtime) is the <b>head chef</b>. When the order comes in, the chef translates the card into steps for <i>this</i> kitchen's equipment (Windows, Linux, Mac, x64, ARM). The chef also cleans the dishes (GC), stops unsafe actions and handles accidents (exceptions).</li>
+      </ul>
+
+      <h3>Tiny code</h3>
+<pre class="cs"><span class="k">class</span> <span class="t">Employee</span>
+{
+    <span class="k">public string</span> Name { <span class="k">get</span>; <span class="k">set</span>; } = <span class="s">""</span>;
+    <span class="k">public void</span> Work() =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"{Name} is working"</span>);
+}
+
+<span class="k">var</span> e = <span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> };
+e.Work();   <span class="c">// Asha is working</span></pre>
+
+      <h3>What actually happens</h3>
+      <div class="flow">
+        <span class="box">Employee.cs<small>your C#</small></span><span class="arr">→ Roslyn compiler →</span>
+        <span class="box">MyApp.dll<small>IL + metadata</small></span><span class="arr">→ dotnet MyApp.dll →</span>
+        <span class="box">CLR loads DLL</span><span class="arr">→</span>
+        <span class="box">JIT compiles Work()<small>on its first call</small></span><span class="arr">→</span>
+        <span class="box">CPU runs it<small>"Asha is working"</small></span>
+      </div>
+
+      <h3>Key words</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><b>.NET</b></td><td>The whole platform: runtime (CLR) + class libraries + SDK tools.</td></tr>
+          <tr><td><b>CLR</b></td><td>The runtime engine that runs your code.</td></tr>
+          <tr><td><b>BCL</b></td><td>Base Class Library: ready-made classes like <code>Console</code>, <code>List&lt;T&gt;</code>, <code>string</code>, <code>File</code>, <code>HttpClient</code>.</td></tr>
+          <tr><td><b>IL / MSIL</b></td><td>CPU-independent code inside your DLL.</td></tr>
+          <tr><td><b>JIT</b></td><td>Just-In-Time compiler: turns IL into native machine code at runtime, method by method, the first time each one is called.</td></tr>
+          <tr><td><b>CTS</b></td><td>Common Type System: rules for types, so C#'s <code>int</code> and VB's <code>Integer</code> are the same <code>System.Int32</code>.</td></tr>
+          <tr><td><b>CLS</b></td><td>Common Language Specification: the subset of rules all .NET languages agree on, so a C# library can be used from F# or VB.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>What the CLR does for you</h3>
+      <ol class="steps">
+        <li>JIT compilation</li>
+        <li>Memory allocation and <b>Garbage Collection</b></li>
+        <li>Type safety (no casting an <code>Employee</code> to a <code>Manager</code> it isn't, no stray memory pointers)</li>
+        <li>Exception handling</li>
+        <li>Thread management</li>
+        <li>Security and assembly loading</li>
+      </ol>
+      <div class="note key"><span class="tag">Managed vs unmanaged</span><p>Code that runs under the CLR is <b>managed code</b>. Code that doesn't (C++, raw Windows APIs) is <b>unmanaged code</b>.</p></div>
+
+      <h3>.NET versions in one line each</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Version</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><b>.NET Framework</b> 1.0 – 4.8.1</td><td>Windows only, old, in maintenance.</td></tr>
+          <tr><td><b>.NET Core</b> 1.0 – 3.1</td><td>Cross-platform rewrite.</td></tr>
+          <tr><td><b>.NET 5, 6, 7, 8, 9, 10</b></td><td>"Core" dropped from the name; one unified .NET. Even numbers (8, 10) are <b>LTS</b> (long-term support).</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="add"><span class="tag">Capstone link</span><p>Your Enterprise Knowledge Assistant API and Azure Function are both .NET apps. They ship as IL in DLLs and run on Linux containers in Azure, which works only because the CLR JIT-compiles the same IL for whatever machine it lands on.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What is the CLR?</summary><div class="a"><p>"The CLR is the .NET runtime. It loads assemblies, JIT-compiles IL into native code, and manages memory through the garbage collector. It also enforces type safety and handles exceptions and threads. Code running under it is called managed code."</p></div></details>
+        <details><summary>Why does .NET compile to IL instead of directly to machine code?</summary><div class="a"><p>"IL is CPU and OS independent, so the same DLL can run on Windows, Linux or ARM. The JIT then optimizes it for the actual machine at runtime. IL also carries metadata, which enables reflection and multi-language support."</p></div></details>
+        <details><summary>.NET Framework vs .NET (Core)?</summary><div class="a"><p>"Framework is Windows-only and in maintenance mode. .NET Core and its successors (.NET 5 onwards) are cross-platform, open source, faster, and support side-by-side versions. New projects should use the latest LTS, .NET 10."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz · answer in your own words</span>
+        <ol class="plain">
+          <li>In the flow above, <i>when</i> does <code>Work()</code> get converted to machine code? At build time, at app start, or at some other moment?</li>
+          <li>Your Angular app and your .NET API both run on a Linux server. Which one needs the CLR, and why doesn't the other?</li>
+          <li>True or false: "Because C# and VB.NET both compile to IL, a class written in VB.NET can be used in a C# project." Which part of .NET (CTS/CLS/JIT) makes that possible?</li>
+        </ol>
+        <p><i>Answers and review get added here after you answer.</i></p>
+      </div>
+    </section>
+
+    <!-- NEXT -->
+    <section class="ch" id="next">
+      <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
+      <p>Answer the Topic 1 quiz, then <b>Topic 2: compilation flow, value vs reference types, stack vs heap and GC basics</b>.</p>
+      <div class="road"><span>02 Memory &amp; GC</span><span>03 Generics &amp; delegates</span><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span><span>09 SOLID</span></div>
+    </section>
+
+    <footer>.NET Fundamentals · part of your Learning repo, next to the OOPs guide.</footer>
+  </main>
+</div>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+  if (!("IntersectionObserver" in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (!en.isIntersecting) return;
+      links.forEach(function (a) { a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id); });
+    });
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  document.querySelectorAll("section.ch[id]").forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>
