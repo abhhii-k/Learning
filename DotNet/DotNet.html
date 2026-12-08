@@ -548,7 +548,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <div class="tbl"><table>
         <thead><tr><th>#</th><th>.NET track (weekdays)</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status wait">Quiz waiting</span></td></tr>
+          <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Compilation flow + value vs reference types, stack vs heap, GC basics</td><td><span class="status todo">Next</span></td></tr>
           <tr><td>3</td><td>Generics, collections, delegates and lambdas</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
@@ -665,14 +665,20 @@ ret</pre>
           <li>Your Angular app and your .NET API both run on a Linux server. Which one needs the CLR, and why doesn't the other?</li>
           <li>True or false: "Because C# and VB.NET both compile to IL, a class written in VB.NET can be used in a C# project." Which part of .NET (CTS/CLS/JIT) makes that possible?</li>
         </ol>
-        <p><i>Answers and review get added here after you answer.</i></p>
+      </div>
+      <div class="note fix"><span class="tag">Your answers · reviewed 2026-12-08</span>
+        <p><b>Q1 · mostly right.</b> You said "CLR converts to machine code the first time, then JIT runs the compiled code." Small mix-up: the <b>JIT</b> (which is part of the CLR) does the converting, and the <b>CPU</b> runs the machine code. Later calls reuse that machine code; nothing re-converts it. <code>Login()</code>: right idea. Its IL is in the DLL, but it is never JIT-compiled because it is never called.</p>
+        <p><i>Interview wording:</i> "At build time the compiler produces IL in the DLL. At run time, the CLR's JIT compiles each method to machine code on its first call and caches it. Methods that are never called are never compiled."</p>
+        <p style="margin-top:8px"><b>Q2 · right.</b> Only the .NET API needs the CLR. Angular is compiled to JavaScript and runs in the browser's JS engine; the server only hands out static files (Node is needed only at build time, or for server-side rendering).</p>
+        <p style="margin-top:8px"><b>Q3 · half answered.</b> The statement is <b>True</b> (you didn't say true or false). CLS is the main answer: it is the set of rules that makes a library usable from every .NET language. <b>CTS</b> also helps: VB.NET's <code>Integer</code> and C#'s <code>int</code> are the same <code>System.Int32</code>, and both languages compile to the same IL.</p>
+        <p><i>Interview wording:</i> "True. Both compile to IL, and CTS gives them one shared type system. CLS defines the common rules, so a CLS-compliant VB.NET library works in C#."</p>
       </div>
     </section>
 
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Answer the Topic 1 quiz, then <b>Topic 2: compilation flow, value vs reference types, stack vs heap and GC basics</b>.</p>
+      <p>Next: <b>Topic 2: compilation flow, value vs reference types, stack vs heap and GC basics</b>.</p>
       <div class="road"><span>02 Memory &amp; GC</span><span>03 Generics &amp; delegates</span><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span><span>09 SOLID</span></div>
     </section>
 
