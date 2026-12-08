@@ -479,7 +479,6 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
     <ol id="toc">
       <li class="grp-l" aria-hidden="true">Plan</li>
       <li><a href="#career"><span>00</span>Career Plan</a></li>
-      <li><a href="#how"><span>00</span>How We Learn</a></li>
       <li><a href="#roadmap"><span>00</span>Roadmap</a></li>
       <li class="grp-l" aria-hidden="true">Lessons</li>
       <li><a href="#clr"><span>01</span>.NET &amp; the CLR</a></li>
@@ -491,7 +490,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
     <header class="hero">
       <div class="eyebrow">C# · .NET fundamentals · lesson by lesson</div>
       <h1>.NET Fundamentals</h1>
-      <p>Your .NET fundamentals guide, built the same way as the OOPs guide: one topic at a time, simple first, enterprise later, with the Employee, Manager and Developer story running through every chapter. New chapters are added here after each lesson and quiz.</p>
+      <p>Your .NET fundamentals guide, built the same way as the OOPs guide: one topic at a time, explained directly with code, with the Employee, Manager and Developer story running through every chapter. New chapters are added here after each lesson and quiz.</p>
       <div class="cast">
         <div class="who"><b>Employee</b> base class</div>
         <div class="who"><b>Manager</b> : Employee</div>
@@ -523,25 +522,6 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <h3>How AI changes it</h3>
       <p>AI now writes CRUD code fast, so pure "write controllers and screens" roles are the most exposed. What gets <b>more</b> valuable is understanding <i>why</i> code behaves the way it does, designing systems, deploying, securing, monitoring and controlling cloud cost. Your plan moves you toward exactly those skills.</p>
       <div class="add"><span class="tag">Addition</span><p>Learn to build AI features into .NET apps (Azure OpenAI via Microsoft Foundry, Microsoft.Extensions.AI, Agent Framework). That is a strong differentiator on a .NET + Azure resume, and it became your target role: <b>.NET Full-Stack AI Engineer</b> at a Bangalore GCC or product company.</p></div>
-    </section>
-
-    <!-- 00 HOW WE LEARN -->
-    <section class="ch" id="how">
-      <div class="ch-head"><span class="ch-no">00</span><h2>How We Learn</h2></div>
-      <p class="lede">Small sessions that fit a 10–12 hour work day: <b>45–60 min on weekdays, 3–4 hours on weekends.</b></p>
-      <h3>Every session</h3>
-      <ol class="steps">
-        <li><b>Start:</b> you tell me what you finished last time; I suggest the next topic.</li>
-        <li><b>One topic</b>, explained in simple English with an everyday analogy.</li>
-        <li><b>Tiny code</b> in the Employee / Manager / Developer story, with a diagram of what really happens.</li>
-        <li><b>Enterprise depth later</b>, only after the basics click.</li>
-        <li><b>A small hands-on task</b> in C# or SQL that fits the session.</li>
-        <li><b>3–5 interview questions</b> with polished, quotable answers.</li>
-        <li><b>Quiz:</b> you answer, I check honestly. Wrong is called wrong, with the exact misconception, a corrected example and better interview wording.</li>
-        <li><b>Capstone link:</b> where the topic shows up in the Enterprise Knowledge Assistant.</li>
-        <li><b>Saved here:</b> the finished topic is added to this guide and pushed to GitHub.</li>
-      </ol>
-      <div class="note key"><span class="tag">Rule</span><p>Strict order, one topic per session. A doubt is answered inside the current lesson, then we return to the sequence. I'll say so if something important is being skipped or we're moving too fast.</p></div>
     </section>
 
     <!-- 00 ROADMAP -->
@@ -587,32 +567,45 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <div class="ch-head"><span class="ch-no">01</span><h2>What is .NET and the CLR?</h2><span class="newtag">Lesson</span></div>
       <p class="lede">The base of everything. Every later topic (GC, value types, async) is something the CLR does for you.</p>
 
-      <h3>Simple version first 🍳</h3>
-      <p>Think of a <b>restaurant</b>:</p>
+      <h3>What is .NET?</h3>
+      <p>.NET is a platform for building and running apps. It has 3 parts:</p>
       <ul>
-        <li>You (the developer) write a recipe in <b>C#</b>.</li>
-        <li>The compiler turns it into a <b>universal recipe card</b> called <b>IL</b> (Intermediate Language). Any kitchen in the chain can read it.</li>
-        <li>The <b>CLR</b> (Common Language Runtime) is the <b>head chef</b>. When the order comes in, the chef translates the card into steps for <i>this</i> kitchen's equipment (Windows, Linux, Mac, x64, ARM). The chef also cleans the dishes (GC), stops unsafe actions and handles accidents (exceptions).</li>
+        <li><b>SDK</b>: the tools you build with (<code>dotnet build</code>, <code>dotnet run</code>, the C# compiler).</li>
+        <li><b>Runtime (CLR)</b>: the engine that runs your app.</li>
+        <li><b>Base Class Library (BCL)</b>: ready-made classes like <code>Console</code>, <code>string</code>, <code>List&lt;T&gt;</code>, <code>File</code>, <code>HttpClient</code>.</li>
       </ul>
 
-      <h3>Tiny code</h3>
+      <h3>Your code runs in 2 stages</h3>
 <pre class="cs"><span class="k">class</span> <span class="t">Employee</span>
 {
-    <span class="k">public string</span> Name { <span class="k">get</span>; <span class="k">set</span>; } = <span class="s">""</span>;
-    <span class="k">public void</span> Work() =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"{Name} is working"</span>);
+    <span class="k">public void</span> Work()  =&gt; <span class="t">Console</span>.WriteLine(<span class="s">"Working"</span>);
+    <span class="k">public void</span> Login() =&gt; <span class="t">Console</span>.WriteLine(<span class="s">"Logged in"</span>);
 }
 
-<span class="k">var</span> e = <span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> };
-e.Work();   <span class="c">// Asha is working</span></pre>
-
-      <h3>What actually happens</h3>
+<span class="k">var</span> e = <span class="k">new</span> <span class="t">Employee</span>();
+e.Work();</pre>
+      <h4>Stage 1: build time (<code>dotnet build</code>)</h4>
+      <p>The C# compiler (Roslyn) does <b>not</b> create machine code. It creates <b>IL</b> (Intermediate Language) and puts it in <code>MyApp.dll</code>. The IL for <code>Work()</code> (simplified, Release build):</p>
+<pre class="cs">ldstr <span class="s">"Working"</span>
+call  void [System.Console]System.Console::WriteLine(string)
+ret</pre>
+      <p>The CPU cannot run IL directly. IL is the same on every OS and every CPU.</p>
+      <h4>Stage 2: run time (<code>dotnet MyApp.dll</code>)</h4>
+      <ol class="steps">
+        <li>The <b>CLR</b> starts and loads <code>MyApp.dll</code>.</li>
+        <li>On the <b>first</b> call to <code>e.Work()</code>, the <b>JIT compiler</b> converts the IL of <code>Work()</code> into machine code for <i>this</i> machine (for example Linux x64).</li>
+        <li>The CPU runs that machine code and prints <code>Working</code>.</li>
+        <li>Later calls to <code>Work()</code> reuse the machine code. No second JIT.</li>
+        <li><code>Login()</code> is never called, so it is <b>never</b> JIT-compiled.</li>
+      </ol>
       <div class="flow">
-        <span class="box">Employee.cs<small>your C#</small></span><span class="arr">→ Roslyn compiler →</span>
-        <span class="box">MyApp.dll<small>IL + metadata</small></span><span class="arr">→ dotnet MyApp.dll →</span>
-        <span class="box">CLR loads DLL</span><span class="arr">→</span>
-        <span class="box">JIT compiles Work()<small>on its first call</small></span><span class="arr">→</span>
-        <span class="box">CPU runs it<small>"Asha is working"</small></span>
+        <span class="box">Employee.cs</span><span class="arr">→ compiler →</span>
+        <span class="box">MyApp.dll<small>IL + metadata</small></span><span class="arr">→ CLR loads →</span>
+        <span class="box">first call to Work()<small>JIT → machine code</small></span><span class="arr">→</span>
+        <span class="box">CPU runs it</span>
       </div>
+      <h3>Why not compile straight to machine code?</h3>
+      <p>Machine code works on only one OS and CPU type. Because the DLL holds IL, <b>the same DLL runs on Windows, Linux, Mac, x64 or ARM</b>, and the JIT produces the right machine code wherever it runs.</p>
 
       <h3>Key words</h3>
       <div class="tbl"><table>
@@ -649,18 +642,26 @@ e.Work();   <span class="c">// Asha is working</span></pre>
         </tbody>
       </table></div>
 
+      <div class="add"><span class="tag">Hands-on · 15 min</span><ol class="plain">
+        <li><code>dotnet new console -n ClrDemo</code>, then put the <code>Employee</code> code in <code>Program.cs</code>.</li>
+        <li><code>dotnet build</code>, then open <code>bin/Debug/net*/</code> and find <code>ClrDemo.dll</code>. That file is your IL.</li>
+        <li>Run it with <code>dotnet bin/Debug/net*/ClrDemo.dll</code>. That command starts the CLR.</li>
+        <li>Optional: open the DLL in ILSpy and switch the view to "IL" to see <code>Work()</code>.</li>
+      </ol></div>
       <div class="add"><span class="tag">Capstone link</span><p>Your Enterprise Knowledge Assistant API and Azure Function are both .NET apps. They ship as IL in DLLs and run on Linux containers in Azure, which works only because the CLR JIT-compiles the same IL for whatever machine it lands on.</p></div>
 
       <div class="qa">
         <div class="label">Interview questions</div>
         <details><summary>What is the CLR?</summary><div class="a"><p>"The CLR is the .NET runtime. It loads assemblies, JIT-compiles IL into native code, and manages memory through the garbage collector. It also enforces type safety and handles exceptions and threads. Code running under it is called managed code."</p></div></details>
         <details><summary>Why does .NET compile to IL instead of directly to machine code?</summary><div class="a"><p>"IL is CPU and OS independent, so the same DLL can run on Windows, Linux or ARM. The JIT then optimizes it for the actual machine at runtime. IL also carries metadata, which enables reflection and multi-language support."</p></div></details>
+        <details><summary>When does JIT compilation happen?</summary><div class="a"><p>"At run time, per method, on its first call. Later calls reuse the compiled code, and methods that are never called are never compiled."</p></div></details>
+        <details><summary>Managed vs unmanaged code?</summary><div class="a"><p>"Managed code runs under the CLR, with GC and type safety. Unmanaged code runs directly on the OS, like C++."</p></div></details>
         <details><summary>.NET Framework vs .NET (Core)?</summary><div class="a"><p>"Framework is Windows-only and in maintenance mode. .NET Core and its successors (.NET 5 onwards) are cross-platform, open source, faster, and support side-by-side versions. New projects should use the latest LTS, .NET 10."</p></div></details>
       </div>
 
       <div class="add"><span class="tag">Quiz · answer in your own words</span>
         <ol class="plain">
-          <li>In the flow above, <i>when</i> does <code>Work()</code> get converted to machine code? At build time, at app start, or at some other moment?</li>
+          <li><i>When</i> does <code>Work()</code> become machine code: at build time, at app start, or at some other moment? And what happens to <code>Login()</code>?</li>
           <li>Your Angular app and your .NET API both run on a Linux server. Which one needs the CLR, and why doesn't the other?</li>
           <li>True or false: "Because C# and VB.NET both compile to IL, a class written in VB.NET can be used in a C# project." Which part of .NET (CTS/CLS/JIT) makes that possible?</li>
         </ol>
