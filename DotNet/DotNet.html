@@ -483,6 +483,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li class="grp-l" aria-hidden="true">Lessons</li>
       <li><a href="#clr"><span>01</span>.NET &amp; the CLR</a></li>
       <li><a href="#valref"><span>02</span>Value vs Reference</a></li>
+      <li><a href="#generics"><span>03A</span>Generics &amp; Collections</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -551,7 +552,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
         <tbody>
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>3</td><td>Generics, collections, delegates and lambdas</td><td><span class="status todo">Next</span></td></tr>
+          <tr><td>3</td><td>Generics, collections (3A) · delegates and lambdas (3B)</td><td><span class="status wait">3A done · 3B next</span></td></tr>
           <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
@@ -802,11 +803,130 @@ s2.Amount = <span class="s">60000</span>;
       </div>
     </section>
 
+    <!-- 03A GENERICS & COLLECTIONS -->
+    <section class="ch lesson" id="generics">
+      <div class="ch-head"><span class="ch-no">03A</span><h2>Generics &amp; Collections</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">Topic 3 is split in two: <b>3A Generics + Collections</b> here, <b>3B Delegates + Lambdas</b> next.</p>
+
+      <h3>The problem generics solve</h3>
+      <p>Before generics, the general-purpose list was <code>ArrayList</code>, which stores everything as <code>object</code>:</p>
+<pre class="cs"><span class="t">ArrayList</span> list = <span class="k">new</span> <span class="t">ArrayList</span>();
+list.Add(<span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> });
+list.Add(<span class="s">"Ravi"</span>);                   <span class="c">// allowed: a string is an object too</span>
+
+<span class="k">foreach</span> (<span class="t">Employee</span> e <span class="k">in</span> list)        <span class="c">// compiles fine...</span>
+    <span class="t">Console</span>.WriteLine(e.Name);      <span class="c">// ...crashes at run time on "Ravi"</span></pre>
+      <ul>
+        <li><b>No type safety</b>: wrong items are caught only at <b>run time</b> (<code>InvalidCastException</code>).</li>
+        <li><b>Casting</b> needed every time you read an item.</li>
+        <li><b>Boxing</b>: value types like <code>int</code> are wrapped into heap objects, which is slower.</li>
+      </ul>
+
+      <h3>Generics: write once, choose the type later</h3>
+      <p><code>T</code> is a <b>type parameter</b>, a placeholder you fill in when you use the code.</p>
+<pre class="cs"><span class="t">List</span>&lt;<span class="t">Employee</span>&gt; list = <span class="k">new</span> <span class="t">List</span>&lt;<span class="t">Employee</span>&gt;();
+list.Add(<span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> });
+list.Add(<span class="s">"Ravi"</span>);   <span class="c">// ✗ compile error: cannot convert string to Employee</span></pre>
+      <p>The mistake is caught at <b>compile time</b>, there is no casting, and no boxing for <code>List&lt;int&gt;</code>.</p>
+      <h4>Your own generic class and method</h4>
+<pre class="cs"><span class="k">class</span> <span class="t">Repository</span>&lt;<span class="t">T</span>&gt;
+{
+    <span class="k">private readonly</span> <span class="t">List</span>&lt;<span class="t">T</span>&gt; _items = <span class="k">new</span>();
+    <span class="k">public void</span> Add(<span class="t">T</span> item) =&gt; _items.Add(item);
+    <span class="k">public</span> <span class="t">List</span>&lt;<span class="t">T</span>&gt; GetAll() =&gt; _items;
+}
+
+<span class="k">var</span> empRepo = <span class="k">new</span> <span class="t">Repository</span>&lt;<span class="t">Employee</span>&gt;();
+<span class="k">var</span> mgrRepo = <span class="k">new</span> <span class="t">Repository</span>&lt;<span class="t">Manager</span>&gt;();   <span class="c">// same code, different type</span>
+
+<span class="k">static</span> <span class="t">T</span> GetFirst&lt;<span class="t">T</span>&gt;(<span class="t">List</span>&lt;<span class="t">T</span>&gt; items) =&gt; items[<span class="s">0</span>];
+<span class="t">Employee</span> first = GetFirst(employees);   <span class="c">// T inferred as Employee</span></pre>
+
+      <h3>Constraints: limit what T can be</h3>
+<pre class="cs"><span class="k">class</span> <span class="t">Repository</span>&lt;<span class="t">T</span>&gt; <span class="k">where</span> <span class="t">T</span> : <span class="t">Employee</span>
+{
+    <span class="k">public void</span> PrintNames(<span class="t">List</span>&lt;<span class="t">T</span>&gt; items)
+    {
+        <span class="k">foreach</span> (<span class="k">var</span> item <span class="k">in</span> items)
+            <span class="t">Console</span>.WriteLine(item.Name);   <span class="c">// ✓ T is guaranteed to be an Employee</span>
+    }
+}
+
+<span class="k">new</span> <span class="t">Repository</span>&lt;<span class="t">Manager</span>&gt;();   <span class="c">// ✓ Manager : Employee</span>
+<span class="k">new</span> <span class="t">Repository</span>&lt;<span class="k">string</span>&gt;();    <span class="c">// ✗ compile error CS0311</span></pre>
+      <div class="note key"><span class="tag">Common constraints</span><p><code>where T : class</code> (reference type), <code>where T : struct</code> (value type), <code>where T : new()</code> (parameterless constructor), <code>where T : SomeBaseClass</code>, <code>where T : ISomeInterface</code>.</p></div>
+
+      <h3>The collections you'll use daily</h3>
+<pre class="cs"><span class="c">// List&lt;T&gt;: ordered, duplicates allowed, access by index</span>
+<span class="k">var</span> team = <span class="k">new</span> <span class="t">List</span>&lt;<span class="t">Employee</span>&gt; { asha, ravi };
+team.Add(kiran);
+<span class="k">var</span> second = team[<span class="s">1</span>];
+
+<span class="c">// Dictionary&lt;TKey, TValue&gt;: fast lookup by a unique key</span>
+<span class="k">var</span> byId = <span class="k">new</span> <span class="t">Dictionary</span>&lt;<span class="k">int</span>, <span class="t">Employee</span>&gt;();
+byId.Add(<span class="s">101</span>, asha);
+byId[<span class="s">102</span>] = ravi;                <span class="c">// add or overwrite</span>
+<span class="k">var</span> e = byId[<span class="s">101</span>];
+<span class="k">if</span> (byId.TryGetValue(<span class="s">999</span>, <span class="k">out var</span> x)) { }   <span class="c">// safe lookup</span>
+
+<span class="c">// HashSet&lt;T&gt;: unique items only</span>
+<span class="k">var</span> skills = <span class="k">new</span> <span class="t">HashSet</span>&lt;<span class="k">string</span>&gt; { <span class="s">"C#"</span>, <span class="s">"SQL"</span> };
+skills.Add(<span class="s">"C#"</span>);                <span class="c">// ignored, returns false</span>
+
+<span class="c">// Queue&lt;T&gt; (first in, first out) and Stack&lt;T&gt; (last in, first out)</span>
+<span class="k">var</span> jobs = <span class="k">new</span> <span class="t">Queue</span>&lt;<span class="k">string</span>&gt;(); jobs.Enqueue(<span class="s">"Payroll"</span>); jobs.Dequeue();</pre>
+
+      <div class="tbl"><table>
+        <thead><tr><th>Need</th><th>Use</th><th>Lookup speed</th></tr></thead>
+        <tbody>
+          <tr><td>Ordered list, access by index</td><td><code>List&lt;T&gt;</code></td><td>Search by value O(n): checks one by one</td></tr>
+          <tr><td>Find by a key (Id, email)</td><td><code>Dictionary&lt;K,V&gt;</code></td><td>O(1): direct</td></tr>
+          <tr><td>Unique values, "does it exist?"</td><td><code>HashSet&lt;T&gt;</code></td><td>O(1)</td></tr>
+          <tr><td>Process in arrival order</td><td><code>Queue&lt;T&gt;</code></td><td>—</td></tr>
+          <tr><td>Undo / last in, first out</td><td><code>Stack&lt;T&gt;</code></td><td>—</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>O(n)</b>: time grows with the number of items. <b>O(1)</b>: about the same for 10 items or 10 lakh.</p>
+
+      <div class="add"><span class="tag">Hands-on · 20 min</span><ol class="plain">
+        <li>Create <code>Repository&lt;T&gt; where T : Employee</code> with <code>Add</code>, <code>GetAll</code>, <code>FindByName(string name)</code>.</li>
+        <li>Add 3 employees and print their names.</li>
+        <li>Build a <code>Dictionary&lt;int, Employee&gt;</code> keyed by Id; look up an existing and a missing Id with <code>TryGetValue</code>.</li>
+        <li>Try <code>new Repository&lt;string&gt;()</code> and read the compile error.</li>
+      </ol></div>
+      <div class="add"><span class="tag">Capstone link</span><p>The Knowledge Assistant keeps a <code>List&lt;DocumentChunk&gt;</code> per document and a <code>Dictionary&lt;string, List&lt;DocumentChunk&gt;&gt;</code> keyed by document Id. Later you'll write a generic <code>Repository&lt;T&gt;</code> for EF Core.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What are generics and why use them?</summary><div class="a"><p>"Generics let you write a class or method once with a type parameter T, then use it with any type. You get compile-time type safety, no casting, and no boxing for value types."</p></div></details>
+        <details><summary>ArrayList vs List&lt;T&gt;?</summary><div class="a"><p>"ArrayList stores object, so it needs casting, boxes value types, and fails only at run time. List&lt;T&gt; is type-safe at compile time and faster. ArrayList is legacy."</p></div></details>
+        <details><summary>What are generic constraints?</summary><div class="a"><p>"where clauses that limit what T can be, like <code>where T : class</code> or <code>where T : Employee</code>, so the code can safely use members of that type."</p></div></details>
+        <details><summary>List vs Dictionary for finding by Id?</summary><div class="a"><p>"Dictionary: lookup by key is O(1). A List checks items one by one, O(n)."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>In the ArrayList code: is the bug caught at compile time or run time? And with <code>List&lt;Employee&gt;</code>?</li>
+        <li>1 lakh employees, find one by Id many times per second. Which collection, and why?</li>
+        <li>What happens on each line?
+<pre class="cs"><span class="k">var</span> d = <span class="k">new</span> <span class="t">Dictionary</span>&lt;<span class="k">int</span>, <span class="k">string</span>&gt;();
+d.Add(<span class="s">1</span>, <span class="s">"Asha"</span>);    <span class="c">// Line A</span>
+d[<span class="s">1</span>] = <span class="s">"Ravi"</span>;       <span class="c">// Line B</span>
+d.Add(<span class="s">1</span>, <span class="s">"Kiran"</span>);   <span class="c">// Line C</span></pre></li>
+        <li><code>class Repository&lt;T&gt; where T : Employee</code>: which compile? <code>Repository&lt;Developer&gt;</code>, <code>Repository&lt;int&gt;</code>, <code>Repository&lt;Employee&gt;</code></li>
+      </ol></div>
+      <div class="note fix"><span class="tag">Your answers · reviewed 2026-12-09</span>
+        <p><b>Q1 · half answered.</b> ArrayList: run time, an <code>InvalidCastException</code>, right. You missed the second part: with <code>List&lt;Employee&gt;</code> the bug is caught at <b>compile time</b>, because <code>list.Add("Ravi")</code> won't compile. That difference is the whole point of generics.</p>
+        <p style="margin-top:8px"><b>Q2 · right.</b> Dictionary. Interview wording: "Dictionary lookup by key is O(1); a List would scan up to 1 lakh items, O(n)."</p>
+        <p style="margin-top:8px"><b>Q3 · right.</b> A adds Asha, B overwrites it with Ravi, C throws <code>ArgumentException</code> (an item with the same key has already been added). Note: it's a <b>run-time</b> exception, not a compile error. To add safely, use <code>d.TryAdd(1, "Kiran")</code>, which returns <code>false</code> instead of throwing.</p>
+        <p style="margin-top:8px"><b>Q4 · right reasoning, one wrong word.</b> Developer and Employee compile; int does not. But it doesn't "throw an error when we create it": it is a <b>compile error</b> (CS0311), so the program never builds. "Throw" means a run-time exception, so keep the two separate in interviews.</p>
+      </div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 3: generics, collections, delegates and lambdas</b>.</p>
-      <div class="road"><span>03 Generics &amp; delegates</span><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
+      <p>Next: <b>Topic 3B: delegates and lambdas</b>.</p>
+      <div class="road"><span>03B Delegates &amp; lambdas</span><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
     <footer>.NET Fundamentals · part of your Learning repo, next to the OOPs guide.</footer>
