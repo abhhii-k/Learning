@@ -470,6 +470,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
 .status.wait { color: var(--warn); background: var(--warn-soft); }
 .status.done { color: var(--ok); background: var(--ok-soft); }
 .ch ol.plain > li { min-width: 0; }
+.steps li { display: block; position: relative; padding-left: 36px; }
+.steps li::before { position: absolute; left: 0; top: 1px; }
 .ch li code { overflow-wrap: anywhere; }
 .status.todo { color: var(--muted); background: var(--code-bg); }
 </style>
