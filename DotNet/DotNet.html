@@ -482,6 +482,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#roadmap"><span>00</span>Roadmap</a></li>
       <li class="grp-l" aria-hidden="true">Lessons</li>
       <li><a href="#clr"><span>01</span>.NET &amp; the CLR</a></li>
+      <li><a href="#valref"><span>02</span>Value vs Reference</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -549,8 +550,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
         <thead><tr><th>#</th><th>.NET track (weekdays)</th><th>Status</th></tr></thead>
         <tbody>
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>2</td><td>Compilation flow + value vs reference types, stack vs heap, GC basics</td><td><span class="status todo">Next</span></td></tr>
-          <tr><td>3</td><td>Generics, collections, delegates and lambdas</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>3</td><td>Generics, collections, delegates and lambdas</td><td><span class="status todo">Next</span></td></tr>
           <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
@@ -682,11 +683,131 @@ ret</pre>
       </div>
     </section>
 
+    <!-- 02 VALUE VS REFERENCE -->
+    <section class="ch lesson" id="valref">
+      <div class="ch-head"><span class="ch-no">02</span><h2>Value vs Reference Types, Stack vs Heap</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">In Topic 1 the CLR runs your code. Here: <b>where it keeps your data in memory</b>. One of the most-asked .NET interview topics.</p>
+
+      <h3>Two kinds of types</h3>
+      <ul>
+        <li><b>Value type</b>: the variable holds the <b>data itself</b>. <code>int</code>, <code>double</code>, <code>bool</code>, <code>char</code>, <code>decimal</code>, <code>DateTime</code>, <code>enum</code>, any <code>struct</code>.</li>
+        <li><b>Reference type</b>: the variable holds an <b>address</b> pointing to an object stored elsewhere. <code>class</code>, <code>string</code>, arrays, <code>interface</code>, <code>delegate</code>, <code>object</code>.</li>
+      </ul>
+      <h3>Two memory areas</h3>
+      <ul>
+        <li><b>Stack</b>: small and fast. Each method call gets space for its <b>local variables</b>, freed automatically when the method returns.</li>
+        <li><b>Heap</b>: large. Every object made with <code>new SomeClass()</code> lives here. The <b>Garbage Collector</b> frees it later.</li>
+      </ul>
+
+      <h3>Code</h3>
+<pre class="cs"><span class="k">class</span>  <span class="t">Employee</span> { <span class="k">public int</span> Id; <span class="k">public string</span> Name = <span class="s">""</span>; }
+<span class="k">struct</span> <span class="t">Salary</span>   { <span class="k">public int</span> Amount; }
+
+<span class="k">void</span> Demo()
+{
+    <span class="k">int</span> id = <span class="s">101</span>;                                       <span class="c">// value type</span>
+    <span class="t">Salary</span> s = <span class="k">new</span> <span class="t">Salary</span> { Amount = <span class="s">50000</span> };           <span class="c">// value type (struct)</span>
+    <span class="t">Employee</span> e = <span class="k">new</span> <span class="t">Employee</span> { Id = <span class="s">1</span>, Name = <span class="s">"Asha"</span> }; <span class="c">// reference type</span>
+}</pre>
+      <div class="mem">
+        <div class="zone"><div class="zl">Stack · Demo's locals</div>
+          <div class="ref">id <em>101</em></div>
+          <div class="ref">s <em>{ Amount = 50000 }</em></div>
+          <div class="ref">e <em>0x2A10 →</em></div>
+        </div>
+        <div class="zone"><div class="zl">Heap</div>
+          <div class="obj"><b>Employee @ 0x2A10</b>Id = 1<br>Name = → "Asha" <span class="dim">(string object, also on heap)</span></div>
+        </div>
+      </div>
+      <p class="cap">Simplified picture.</p>
+      <div class="note fix"><span class="tag">Common wrong rule</span><p>"Value types live on the stack" is <b>wrong</b>. <code>Id</code> is an <code>int</code> but lives <b>on the heap</b>, inside the Employee object. Correct rule: <b>a value type lives wherever it is declared</b>. Local variable → stack. Field of a class → heap, inside the object.</p></div>
+
+      <h3>Copying: the part interviews test</h3>
+<pre class="cs"><span class="c">// Value type: copy the data</span>
+<span class="k">int</span> a = <span class="s">10</span>;
+<span class="k">int</span> b = a;       <span class="c">// b gets its own copy</span>
+b = <span class="s">20</span>;
+<span class="t">Console</span>.WriteLine(a);        <span class="c">// 10</span>
+
+<span class="c">// Reference type: copy the address</span>
+<span class="t">Employee</span> e1 = <span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> };
+<span class="t">Employee</span> e2 = e1;            <span class="c">// SAME address</span>
+e2.Name = <span class="s">"Ravi"</span>;
+<span class="t">Console</span>.WriteLine(e1.Name);  <span class="c">// Ravi</span></pre>
+      <div class="mem">
+        <div class="zone"><div class="zl">Stack</div>
+          <div class="ref">e1 <em>0x2A10 →</em></div>
+          <div class="ref">e2 <em>0x2A10 →</em></div>
+        </div>
+        <div class="zone"><div class="zl">Heap</div>
+          <div class="obj"><b>Employee @ 0x2A10</b>Name = "Ravi"<br><span class="dim">one object, two references</span></div>
+        </div>
+      </div>
+
+      <h3>Garbage Collector (basics)</h3>
+      <p>When <b>no reference</b> points to a heap object any more, it is garbage. The GC finds such objects and frees their memory automatically. There is no <code>delete</code> in C#.</p>
+<pre class="cs"><span class="t">Employee</span> e = <span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> };
+e = <span class="k">null</span>;   <span class="c">// no references left, so the GC can free it later</span></pre>
+      <p>The GC runs when .NET decides (for example, when the heap fills up), <b>not</b> the moment you set <code>null</code>. Stack memory needs no GC: it is freed when the method returns. GC generations and <code>IDisposable</code> come later.</p>
+
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>Value type</th><th>Reference type</th></tr></thead>
+        <tbody>
+          <tr><td>Variable holds</td><td>the data</td><td>an address</td></tr>
+          <tr><td><code>b = a</code> copies</td><td>the data</td><td>the address (same object)</td></tr>
+          <tr><td>Can be <code>null</code>?</td><td>No (unless <code>int?</code>)</td><td>Yes</td></tr>
+          <tr><td>Default value</td><td><code>0</code>, <code>false</code>…</td><td><code>null</code></td></tr>
+          <tr><td>Examples</td><td><code>int</code>, <code>bool</code>, <code>struct</code>, <code>enum</code></td><td><code>class</code>, <code>string</code>, arrays</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="add"><span class="tag">Hands-on · 15–20 min</span><ol class="plain">
+        <li>Paste the copying code into your console app and run it. Check you get <code>10</code> and <code>Ravi</code>.</li>
+        <li>Add <code>struct Salary</code>, do <code>var s2 = s1; s2.Amount = 60000;</code> and print <code>s1.Amount</code>. Predict first.</li>
+        <li>Change <code>struct Salary</code> to <code>class Salary</code> and run again.</li>
+      </ol></div>
+      <div class="add"><span class="tag">Capstone link</span><p>Each PDF chunk in the Knowledge Assistant will be a <code>DocumentChunk</code> class object on the heap. Thousands of chunks means thousands of heap objects, and that is where GC behaviour starts to matter for latency.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>Value type vs reference type?</summary><div class="a"><p>"A value type variable holds its data, and assignment copies the data. A reference type variable holds a reference to an object on the heap, and assignment copies the reference, so both variables point to the same object."</p></div></details>
+        <details><summary>Do value types always live on the stack?</summary><div class="a"><p>"No. A value type lives where it is declared: a local variable is on the stack, but a field of a class lives inside the object on the heap."</p></div></details>
+        <details><summary>Is string a value or reference type?</summary><div class="a"><p>"Reference type. It feels like a value type because it is immutable and <code>==</code> compares content."</p></div></details>
+        <details><summary>What does the GC do?</summary><div class="a"><p>"It frees heap objects that no longer have any references. It runs automatically when .NET decides; stack memory is freed when the method returns."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span>
+<pre class="cs"><span class="k">var</span> e1 = <span class="k">new</span> <span class="t">Employee</span> { Name = <span class="s">"Asha"</span> };
+<span class="k">var</span> e2 = e1;
+e2.Name = <span class="s">"Ravi"</span>;
+
+<span class="k">var</span> s1 = <span class="k">new</span> <span class="t">Salary</span> { Amount = <span class="s">50000</span> };
+<span class="k">var</span> s2 = s1;
+s2.Amount = <span class="s">60000</span>;
+
+<span class="t">Console</span>.WriteLine(e1.Name);     <span class="c">// Line 1</span>
+<span class="t">Console</span>.WriteLine(s1.Amount);   <span class="c">// Line 2</span></pre>
+        <ol class="plain">
+          <li>What do Line 1 and Line 2 print, and why?</li>
+          <li>How many <code>Employee</code> objects are on the heap?</li>
+          <li>Where does <code>Amount</code> live inside <code>s1</code>? And if <code>Salary</code> were a field inside <code>Employee</code>?</li>
+          <li>After <code>e1 = null;</code>, can the GC free the Asha/Ravi object yet?</li>
+        </ol>
+      </div>
+      <div class="note fix"><span class="tag">Your answers · reviewed 2026-12-09</span>
+        <p><b>Q1 · right.</b> <code>Ravi</code>, <code>50000</code>. Why: <code>e2 = e1</code> copies the address, so both point to one object; <code>s2 = s1</code> copies the whole struct, so <code>s1</code> is untouched.</p>
+        <p style="margin-top:8px"><b>Q2 · right.</b> One Employee object on the heap, two references (<code>e1</code>, <code>e2</code>) on the stack.</p>
+        <p style="margin-top:8px"><b>Q3 · right.</b> Local struct → stack. As a field of <code>Employee</code> → on the heap, inside the Employee object.</p>
+        <p style="margin-top:8px"><b>Q4 · right answer, wrong reason.</b> "No" is correct, but not because "reference type default is null". The reason: <b><code>e2</code> still points to the object</b>. Setting <code>e1 = null</code> removes only one of the two references. The GC can free it only after <code>e2</code> also stops pointing to it.</p>
+        <p><i>Interview wording:</i> "An object is eligible for GC only when no reference reaches it. Setting one variable to null isn't enough if another variable still holds the same reference."</p>
+      </div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 2: compilation flow, value vs reference types, stack vs heap and GC basics</b>.</p>
-      <div class="road"><span>02 Memory &amp; GC</span><span>03 Generics &amp; delegates</span><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span><span>09 SOLID</span></div>
+      <p>Next: <b>Topic 3: generics, collections, delegates and lambdas</b>.</p>
+      <div class="road"><span>03 Generics &amp; delegates</span><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span><span>09 SOLID</span></div>
     </section>
 
     <footer>.NET Fundamentals · part of your Learning repo, next to the OOPs guide.</footer>
