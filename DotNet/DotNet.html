@@ -678,13 +678,6 @@ ret</pre>
           <li>True or false: "Because C# and VB.NET both compile to IL, a class written in VB.NET can be used in a C# project." Which part of .NET (CTS/CLS/JIT) makes that possible?</li>
         </ol>
       </div>
-      <div class="note fix"><span class="tag">Your answers · reviewed 2026-12-08</span>
-        <p><b>Q1 · mostly right.</b> You said "CLR converts to machine code the first time, then JIT runs the compiled code." Small mix-up: the <b>JIT</b> (which is part of the CLR) does the converting, and the <b>CPU</b> runs the machine code. Later calls reuse that machine code; nothing re-converts it. <code>Login()</code>: right idea. Its IL is in the DLL, but it is never JIT-compiled because it is never called.</p>
-        <p><i>Interview wording:</i> "At build time the compiler produces IL in the DLL. At run time, the CLR's JIT compiles each method to machine code on its first call and caches it. Methods that are never called are never compiled."</p>
-        <p style="margin-top:8px"><b>Q2 · right.</b> Only the .NET API needs the CLR. Angular is compiled to JavaScript and runs in the browser's JS engine; the server only hands out static files (Node is needed only at build time, or for server-side rendering).</p>
-        <p style="margin-top:8px"><b>Q3 · half answered.</b> The statement is <b>True</b> (you didn't say true or false). CLS is the main answer: it is the set of rules that makes a library usable from every .NET language. <b>CTS</b> also helps: VB.NET's <code>Integer</code> and C#'s <code>int</code> are the same <code>System.Int32</code>, and both languages compile to the same IL.</p>
-        <p><i>Interview wording:</i> "True. Both compile to IL, and CTS gives them one shared type system. CLS defines the common rules, so a CLS-compliant VB.NET library works in C#."</p>
-      </div>
     </section>
 
     <!-- 02 VALUE VS REFERENCE -->
@@ -797,13 +790,6 @@ s2.Amount = <span class="s">60000</span>;
           <li>Where does <code>Amount</code> live inside <code>s1</code>? And if <code>Salary</code> were a field inside <code>Employee</code>?</li>
           <li>After <code>e1 = null;</code>, can the GC free the Asha/Ravi object yet?</li>
         </ol>
-      </div>
-      <div class="note fix"><span class="tag">Your answers · reviewed 2026-12-09</span>
-        <p><b>Q1 · right.</b> <code>Ravi</code>, <code>50000</code>. Why: <code>e2 = e1</code> copies the address, so both point to one object; <code>s2 = s1</code> copies the whole struct, so <code>s1</code> is untouched.</p>
-        <p style="margin-top:8px"><b>Q2 · right.</b> One Employee object on the heap, two references (<code>e1</code>, <code>e2</code>) on the stack.</p>
-        <p style="margin-top:8px"><b>Q3 · right.</b> Local struct → stack. As a field of <code>Employee</code> → on the heap, inside the Employee object.</p>
-        <p style="margin-top:8px"><b>Q4 · right answer, wrong reason.</b> "No" is correct, but not because "reference type default is null". The reason: <b><code>e2</code> still points to the object</b>. Setting <code>e1 = null</code> removes only one of the two references. The GC can free it only after <code>e2</code> also stops pointing to it.</p>
-        <p><i>Interview wording:</i> "An object is eligible for GC only when no reference reaches it. Setting one variable to null isn't enough if another variable still holds the same reference."</p>
       </div>
     </section>
 
@@ -918,12 +904,6 @@ d[<span class="s">1</span>] = <span class="s">"Ravi"</span>;       <span class="
 d.Add(<span class="s">1</span>, <span class="s">"Kiran"</span>);   <span class="c">// Line C</span></pre></li>
         <li><code>class Repository&lt;T&gt; where T : Employee</code>: which compile? <code>Repository&lt;Developer&gt;</code>, <code>Repository&lt;int&gt;</code>, <code>Repository&lt;Employee&gt;</code></li>
       </ol></div>
-      <div class="note fix"><span class="tag">Your answers · reviewed 2026-12-09</span>
-        <p><b>Q1 · half answered.</b> ArrayList: run time, an <code>InvalidCastException</code>, right. You missed the second part: with <code>List&lt;Employee&gt;</code> the bug is caught at <b>compile time</b>, because <code>list.Add("Ravi")</code> won't compile. That difference is the whole point of generics.</p>
-        <p style="margin-top:8px"><b>Q2 · right.</b> Dictionary. Interview wording: "Dictionary lookup by key is O(1); a List would scan up to 1 lakh items, O(n)."</p>
-        <p style="margin-top:8px"><b>Q3 · right.</b> A adds Asha, B overwrites it with Ravi, C throws <code>ArgumentException</code> (an item with the same key has already been added). Note: it's a <b>run-time</b> exception, not a compile error. To add safely, use <code>d.TryAdd(1, "Kiran")</code>, which returns <code>false</code> instead of throwing.</p>
-        <p style="margin-top:8px"><b>Q4 · right reasoning, one wrong word.</b> Developer and Employee compile; int does not. But it doesn't "throw an error when we create it": it is a <b>compile error</b> (CS0311), so the program never builds. "Throw" means a run-time exception, so keep the two separate in interviews.</p>
-      </div>
     </section>
 
     <!-- NEXT -->
