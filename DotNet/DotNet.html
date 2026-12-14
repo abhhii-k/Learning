@@ -488,7 +488,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#clr"><span>01</span>.NET &amp; the CLR</a></li>
       <li><a href="#valref"><span>02</span>Value vs Reference</a></li>
       <li><a href="#generics"><span>03A</span>Generics &amp; Collections</a></li>
-      <li><a href="#delegates"><span>03B</span>Delegates &amp; Lambdas</a></li>
+      <li><a href="#delegates"><span>03B</span>Delegates</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -557,8 +557,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
         <tbody>
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>3</td><td>Generics, collections (3A) · delegates and lambdas (3B)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">Next</span></td></tr>
+          <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status wait">3A, 3B done · 3C next</span></td></tr>
+          <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
@@ -907,89 +907,166 @@ d.Add(<span class="s">1</span>, <span class="s">"Kiran"</span>);   <span class="
       </ol></div>
     </section>
 
-    <!-- 03B DELEGATES & LAMBDAS -->
+    <!-- 03B DELEGATES -->
     <section class="ch lesson" id="delegates">
-      <div class="ch-head"><span class="ch-no">03B</span><h2>Delegates &amp; Lambdas</h2><span class="newtag">Lesson</span></div>
-      <p class="lede">A delegate is a <b>type-safe reference to a method</b>: a variable that holds a method, so you can pass a method into another method.</p>
+      <div class="ch-head"><span class="ch-no">03B</span><h2>Delegates</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">A delegate is a <b>type-safe reference to a method</b>: a variable that holds a method, so you can pass a method into another method. Lambdas, multicast, events and callbacks come in the next chapters.</p>
 
-      <h3>The problem</h3>
-<pre class="cs"><span class="k">static void</span> ProcessOperation(<span class="k">string</span> type)
+      <h3>1. Why we need delegates</h3>
+<pre class="cs"><span class="k">public class</span> <span class="t">Calculator</span>
+{
+    <span class="k">public void</span> Add(<span class="k">int</span> a, <span class="k">int</span> b)      { <span class="t">Console</span>.WriteLine(a + b); }
+    <span class="k">public void</span> Subtract(<span class="k">int</span> a, <span class="k">int</span> b) { <span class="t">Console</span>.WriteLine(a - b); }
+}
+
+<span class="c">// Without delegates: an if/else for every operation</span>
+<span class="k">static void</span> ProcessOperation(<span class="k">string</span> type)
 {
     <span class="k">var</span> calc = <span class="k">new</span> <span class="t">Calculator</span>();
     <span class="k">if</span> (type == <span class="s">"add"</span>)      calc.Add(<span class="s">10</span>, <span class="s">5</span>);
     <span class="k">else if</span> (type == <span class="s">"sub"</span>) calc.Subtract(<span class="s">10</span>, <span class="s">5</span>);
-    <span class="c">// every new operation means editing this method again</span>
+    <span class="c">// a new operation means editing this method again</span>
 }</pre>
+<pre class="cs"><span class="c">// With a delegate: pass the method itself</span>
+<span class="k">public delegate void</span> <span class="t">CalculationDelegate</span>(<span class="k">int</span> a, <span class="k">int</span> b);
 
-      <h3>Declare, create, invoke</h3>
-<pre class="cs"><span class="c">// 1. Declare: any method taking two ints and returning int</span>
-<span class="k">public delegate int</span> <span class="t">CalculationDelegate</span>(<span class="k">int</span> a, <span class="k">int</span> b);
-
-<span class="c">// 2. Create</span>
-<span class="t">CalculationDelegate</span> op = calc.Add;                          <span class="c">// short form (method group)</span>
-<span class="t">CalculationDelegate</span> op2 = <span class="k">new</span> <span class="t">CalculationDelegate</span>(calc.Add); <span class="c">// long form, same result</span>
-<span class="t">CalculationDelegate</span> op3 = <span class="t">Calculator</span>.Multiply;              <span class="c">// static method</span>
-
-<span class="c">// 3. Invoke</span>
-<span class="k">int</span> r1 = op(<span class="s">10</span>, <span class="s">5</span>);           <span class="c">// 15</span>
-<span class="k">int</span> r2 = op.Invoke(<span class="s">10</span>, <span class="s">5</span>);    <span class="c">// 15, same thing</span>
-
-<span class="c">// Pass behaviour in: ProcessOperation never changes</span>
 <span class="k">static void</span> ProcessOperation(<span class="t">CalculationDelegate</span> operation)
-    =&gt; <span class="t">Console</span>.WriteLine(operation(<span class="s">10</span>, <span class="s">5</span>));
+{
+    operation(<span class="s">10</span>, <span class="s">5</span>);      <span class="c">// runs whatever method was passed in</span>
+}
 
+<span class="t">Calculator</span> calc = <span class="k">new</span> <span class="t">Calculator</span>();
 ProcessOperation(calc.Add);        <span class="c">// 15</span>
 ProcessOperation(calc.Subtract);   <span class="c">// 5</span></pre>
-      <div class="note key"><span class="tag">Rules</span><ul>
-        <li>The method's <b>return type and parameter types</b> must match the delegate. The compiler checks this: that is what "type-safe" means.</li>
-        <li><code>calc.Add</code> = the method itself. <code>calc.Add(10, 5)</code> = call it now.</li>
-        <li>A delegate is a <b>class</b> (derives from <code>System.MulticastDelegate</code>), so it is a reference type. For an instance method it stores the method <b>and</b> the target object.</li>
-        <li>A null delegate throws <code>NullReferenceException</code> at run time. Safe call: <code>op?.Invoke(10, 5)</code>.</li>
-      </ul></div>
+      <p><code>ProcessOperation</code> never changes. The caller decides which method runs, and adding a new operation means writing a new method only (Open/Closed principle).</p>
+      <div class="flow">
+        <span class="box">Main()<small>stores calc.Add</small></span><span class="arr">→</span>
+        <span class="box">ProcessOperation(operation)</span><span class="arr">→</span>
+        <span class="box">operation(10, 5)</span><span class="arr">→</span>
+        <span class="box">calc.Add(10, 5)<small>prints 15</small></span>
+      </div>
+      <div class="note key"><span class="tag">Signature rule</span><p>For <code>delegate void MyDelegate(int number)</code>: <code>void Print(int n)</code> ✓, <code>int Calculate(int n)</code> ✗ (returns int), <code>void Show(string s)</code> ✗ (takes string). Return type and parameter types must match; the compiler checks it, which is why delegates are <b>type-safe</b>.</p></div>
 
-      <h3>Built-in delegates: Func, Action, Predicate</h3>
+      <h3>2. Syntax: declare, create, invoke</h3>
+<pre class="cs"><span class="c">// Declare (a type, so it goes outside methods, next to classes)</span>
+<span class="k">public delegate int</span> <span class="t">CalculationDelegate</span>(<span class="k">int</span> a, <span class="k">int</span> b);
+
+<span class="c">// Create: two ways, same result</span>
+<span class="t">CalculationDelegate</span> op1 = <span class="k">new</span> <span class="t">CalculationDelegate</span>(calc.Add);  <span class="c">// long form</span>
+<span class="t">CalculationDelegate</span> op2 = calc.Add;                              <span class="c">// short form (method group)</span>
+<span class="t">CalculationDelegate</span> op3 = <span class="t">Calculator</span>.Multiply;                  <span class="c">// static method</span>
+
+<span class="c">// Invoke: two ways, same result</span>
+<span class="k">int</span> r1 = op2(<span class="s">10</span>, <span class="s">5</span>);          <span class="c">// 15</span>
+<span class="k">int</span> r2 = op2.Invoke(<span class="s">10</span>, <span class="s">5</span>);   <span class="c">// 15: op2(10, 5) is compiled into this</span>
+
+<span class="c">// Reassign anytime</span>
+op2 = calc.Subtract;   <span class="c">// op2(10, 5) is now 5</span></pre>
+      <div class="note key"><span class="tag">Remember</span><ul>
+        <li><code>calc.Add</code> = the method itself. <code>calc.Add(10, 5)</code> = call it now.</li>
+        <li>The compiler turns a delegate declaration into a <b>class</b> (derives from <code>System.MulticastDelegate</code>), so delegates are reference types.</li>
+        <li>For an <b>instance</b> method the delegate stores the method <b>and</b> the object (<code>calc</code>); for a <b>static</b> method only the method.</li>
+      </ul></div>
+      <div class="note fix"><span class="tag">Null trap</span><p>Calling a null delegate throws <code>NullReferenceException</code> at <b>run time</b>. Safe call: <code>op?.Invoke(10, 5)</code>.</p></div>
+
+      <h3>3. Built-in delegates: Func, Action, Predicate</h3>
+      <p>Ready-made generic delegates from .NET, so you don't write your own <code>delegate</code> line.</p>
       <div class="tbl"><table>
-        <thead><tr><th>Type</th><th>Shape</th><th>Example</th></tr></thead>
+        <thead><tr><th>Type</th><th>Method shape</th><th>Example</th></tr></thead>
         <tbody>
-          <tr><td><code>Func&lt;T, TResult&gt;</code></td><td>returns a value; the <b>last</b> type is the return type</td><td><code>Func&lt;int, int, int&gt;</code></td></tr>
-          <tr><td><code>Action&lt;T&gt;</code></td><td>returns <code>void</code>; every type is an input</td><td><code>Action&lt;string&gt;</code></td></tr>
-          <tr><td><code>Predicate&lt;T&gt;</code></td><td>one input, returns <code>bool</code></td><td><code>Predicate&lt;Employee&gt;</code></td></tr>
+          <tr><td><code>Func</code></td><td><b>returns a value</b>; the <b>last</b> type is the return type</td><td><code>Func&lt;decimal, decimal&gt;</code></td></tr>
+          <tr><td><code>Action</code></td><td>returns <b>nothing</b> (void); every type is an input</td><td><code>Action&lt;string, string&gt;</code></td></tr>
+          <tr><td><code>Predicate</code></td><td>one input, returns <b>bool</b> (same shape as <code>Func&lt;T, bool&gt;</code>)</td><td><code>Predicate&lt;Employee&gt;</code></td></tr>
         </tbody>
       </table></div>
+<pre class="cs"><span class="c">// Func: returns a value</span>
+<span class="k">static decimal</span> CalculateTax(<span class="k">decimal</span> salary) { <span class="k">return</span> salary * <span class="s">0.10m</span>; }
+<span class="t">Func</span>&lt;<span class="k">decimal</span>, <span class="k">decimal</span>&gt; tax = CalculateTax;
+<span class="t">Console</span>.WriteLine(tax(<span class="s">50000</span>));               <span class="c">// 5000.00</span>
 
-      <h3>Lambdas: a method written inline</h3>
-<pre class="cs"><span class="t">Func</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt; add = (a, b) =&gt; a + b;
-<span class="t">Func</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt; add3 = (a, b, c) =&gt; a + b + c;   <span class="c">// your example</span>
-<span class="t">Action</span>&lt;<span class="k">string</span>&gt; log = msg =&gt; <span class="t">Console</span>.WriteLine(msg);
-<span class="t">Func</span>&lt;<span class="t">Employee</span>, <span class="k">bool</span>&gt; isHighPaid = e =&gt; e.Salary &gt; <span class="s">80000</span>;
+<span class="c">// Action: returns nothing</span>
+<span class="k">static void</span> SendEmail(<span class="k">string</span> to, <span class="k">string</span> message) { <span class="t">Console</span>.WriteLine(<span class="s">$"Email to {to}: {message}"</span>); }
+<span class="t">Action</span>&lt;<span class="k">string</span>, <span class="k">string</span>&gt; send = SendEmail;
+send(<span class="s">"asha@company.com"</span>, <span class="s">"Salary credited"</span>);
 
-<span class="k">var</span> highPaid = employees.FindAll(e =&gt; e.Salary &gt; <span class="s">80000</span>);
-employees.Sort((a, b) =&gt; a.Salary.CompareTo(b.Salary));</pre>
+<span class="c">// Predicate: yes/no check</span>
+<span class="k">static bool</span> IsHighPaid(<span class="t">Employee</span> e) { <span class="k">return</span> e.Salary &gt; <span class="s">80000</span>; }
+<span class="t">Predicate</span>&lt;<span class="t">Employee</span>&gt; check = IsHighPaid;
+<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; highPaid = team.FindAll(IsHighPaid);   <span class="c">// FindAll calls it once per employee</span></pre>
 
-      <h3>Multicast and closures</h3>
-<pre class="cs"><span class="t">Action</span>&lt;<span class="k">string</span>&gt; notify = SendEmail;
-notify += SendSms;              <span class="c">// both run, in order: this is how events work</span>
-notify(<span class="s">"Salary credited"</span>);
+      <h4>Real use: as a method parameter</h4>
+<pre class="cs"><span class="k">static void</span> PrintTax(<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; team, <span class="t">Func</span>&lt;<span class="k">decimal</span>, <span class="k">decimal</span>&gt; taxRule)
+{
+    <span class="k">foreach</span> (<span class="k">var</span> e <span class="k">in</span> team)
+        <span class="t">Console</span>.WriteLine(<span class="s">$"{e.Name}: {taxRule(e.Salary)}"</span>);
+}
 
-<span class="k">int</span> count = <span class="s">1</span>;
-<span class="t">Func</span>&lt;<span class="k">int</span>&gt; getCount = () =&gt; count * <span class="s">10</span>;
-count = <span class="s">5</span>;
-<span class="t">Console</span>.WriteLine(getCount());   <span class="c">// 50: the lambda captures the variable, not its value</span></pre>
+<span class="k">static decimal</span> OldRegimeTax(<span class="k">decimal</span> salary) =&gt; salary * <span class="s">0.20m</span>;
+<span class="k">static decimal</span> NewRegimeTax(<span class="k">decimal</span> salary) =&gt; salary * <span class="s">0.10m</span>;
+
+PrintTax(team, OldRegimeTax);    <span class="c">// same method,</span>
+PrintTax(team, NewRegimeTax);    <span class="c">// different tax rule plugged in</span></pre>
+
+      <h4>Enterprise example: retry helper (Func + Action)</h4>
+      <p>Database or API calls sometimes fail for a moment. A retry helper runs <b>any</b> operation up to N times; it doesn't know what the operation is, because it receives it as a <code>Func</code>.</p>
+<pre class="cs"><span class="k">public static class</span> <span class="t">RetryHelper</span>
+{
+    <span class="k">public static</span> <span class="t">T</span> Execute&lt;<span class="t">T</span>&gt;(<span class="t">Func</span>&lt;<span class="t">T</span>&gt; operation, <span class="k">int</span> maxAttempts, <span class="t">Action</span>&lt;<span class="k">string</span>&gt; log)
+    {
+        <span class="k">for</span> (<span class="k">int</span> attempt = <span class="s">1</span>; ; attempt++)
+        {
+            <span class="k">try</span>
+            {
+                <span class="k">return</span> operation();                      <span class="c">// run whatever was passed in</span>
+            }
+            <span class="k">catch</span> (<span class="t">Exception</span> ex) <span class="k">when</span> (attempt &lt; maxAttempts)
+            {
+                log(<span class="s">$"Attempt {attempt} failed: {ex.Message}. Retrying..."</span>);
+            }
+        }
+    }
+}
+
+<span class="k">public class</span> <span class="t">EmployeeService</span>
+{
+    <span class="k">private readonly</span> <span class="t">EmployeeRepository</span> _repo = <span class="k">new</span>();
+
+    <span class="k">public</span> <span class="t">List</span>&lt;<span class="t">Employee</span>&gt; GetAll()
+        =&gt; <span class="t">RetryHelper</span>.Execute(_repo.GetAllFromDb, <span class="s">3</span>, LogWarning);
+
+    <span class="k">private static void</span> LogWarning(<span class="k">string</span> message) =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"WARN: {message}"</span>);
+}</pre>
+      <ul>
+        <li><code>Func&lt;T&gt; operation</code> = <code>_repo.GetAllFromDb</code>: no input, returns <code>List&lt;Employee&gt;</code>, so <code>T</code> is <code>List&lt;Employee&gt;</code>. It is a Func, not an Action, because it must <b>return</b> the data.</li>
+        <li><code>Action&lt;string&gt; log</code> = <code>LogWarning</code>: takes a string, returns nothing.</li>
+        <li>If all attempts fail, <code>when (attempt &lt; maxAttempts)</code> is false on the last one, so the exception goes up to the caller. The <b>Polly</b> library does this in real projects.</li>
+      </ul>
+      <div class="flow">
+        <span class="box">GetAll()</span><span class="arr">→</span>
+        <span class="box">attempt 1<small>GetAllFromDb() fails → LogWarning</small></span><span class="arr">→</span>
+        <span class="box">attempt 2<small>GetAllFromDb() succeeds</small></span><span class="arr">→</span>
+        <span class="box">list returned</span>
+      </div>
 
       <div class="qa">
         <div class="label">Interview questions</div>
-        <details><summary>What is a delegate and why use it?</summary><div class="a"><p>"A delegate is a type-safe reference to a method. It lets me pass a method as a parameter; the receiving method calls it without knowing which one it is, so I avoid if/else chains and adding new behaviour doesn't change existing code."</p></div></details>
-        <details><summary>Func vs Action vs Predicate?</summary><div class="a"><p>"Func returns a value, and its last type parameter is the return type. Action returns void. Predicate takes one parameter and returns bool."</p></div></details>
-        <details><summary>What is a lambda?</summary><div class="a"><p>"An anonymous method written inline with =&gt;, usually assigned to a Func or Action or passed to methods like FindAll or LINQ's Where."</p></div></details>
-        <details><summary>What is a multicast delegate?</summary><div class="a"><p>"A delegate holding several methods, added with +=. Invoking it runs them all in order. Events are built on this."</p></div></details>
-        <details><summary>What is a closure?</summary><div class="a"><p>"A lambda that uses an outside variable captures the variable itself, not its value, so it sees changes made after it was created."</p></div></details>
+        <details><summary>What is a delegate and why use it?</summary><div class="a"><p>"A delegate is a type-safe reference to a method. It lets me pass a method as a parameter; the receiving method calls it without knowing which method it is, so I avoid if/else chains and adding new behaviour doesn't change existing code."</p></div></details>
+        <details><summary>Is a delegate a value type or reference type?</summary><div class="a"><p>"Reference type. The compiler generates a class deriving from System.MulticastDelegate."</p></div></details>
+        <details><summary>Func vs Action vs Predicate?</summary><div class="a"><p>"Func returns a value, and its last type parameter is the return type. Action returns void, so all its type parameters are inputs. Predicate takes one input and returns bool; it is the same shape as Func&lt;T, bool&gt;."</p></div></details>
+        <details><summary>Where have you used Func or Action in a real project?</summary><div class="a"><p>"In a retry helper: it takes a Func&lt;T&gt; for the operation to run, like a DB or HTTP call, and an Action&lt;string&gt; for logging, so one helper retries any operation."</p></div></details>
       </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Which fits, with the full type? a) <code>decimal AddBonus(decimal salary)</code> b) <code>void LogMessage(string text)</code> c) <code>bool IsManager(Employee e)</code></li>
+        <li>In <code>Func&lt;string, int, bool&gt;</code>: how many inputs, and what's the return type?</li>
+        <li>In the retry helper, why is <code>operation</code> a <code>Func&lt;T&gt;</code> and not an <code>Action</code>?</li>
+      </ol></div>
     </section>
 
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 4: LINQ and deferred execution</b>.</p>
+      <p>Next: <b>Topic 3C: Lambdas</b>, then 3D multicast, events and callbacks.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
