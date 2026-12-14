@@ -1,13 +1,14 @@
 # .NET Interview Roadmap (4 years experience)
 
 Target role: .NET Full-Stack AI Engineer at a Bangalore GCC / product company.
+Tracker with tick boxes: https://claude.ai/artifact/6nF2TeXhpaV57cZUzEwF2H
 Built 2026-12-14 from Abhi's 18 interview topic areas, plus the topics that were missing.
 
 **How each chapter works:** one chapter per session, interview depth (not too deep), simple technical English,
 Employee / Manager / Developer code, interview questions with polished answers, then a short quiz.
 
 **Session budget:** weekdays 45-60 min (1 chapter), weekends 3-4 h (2-3 chapters or a SQL / Azure hands-on lab).
-About 46 chapters, so roughly 10-11 weeks at ~4-5 chapters a week.
+58 chapters (55 teaching chapters + 3 final-round sessions), so roughly 12-13 weeks at ~4-5 chapters a week.
 
 **Status key:** ✅ done · 🔁 quick revision (already learnt, recap + quiz only) · 🟡 partly done · ⬜ new
 **➕** = a topic that was not in the original list but is commonly asked.
