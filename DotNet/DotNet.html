@@ -992,7 +992,9 @@ send(<span class="s">"asha@company.com"</span>, <span class="s">"Salary credited
 <span class="c">// Predicate: yes/no check</span>
 <span class="k">static bool</span> IsHighPaid(<span class="t">Employee</span> e) { <span class="k">return</span> e.Salary &gt; <span class="s">80000</span>; }
 <span class="t">Predicate</span>&lt;<span class="t">Employee</span>&gt; check = IsHighPaid;
-<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; highPaid = team.FindAll(IsHighPaid);   <span class="c">// FindAll calls it once per employee</span></pre>
+<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; highPaid = team.FindAll(IsHighPaid);   <span class="c">// FindAll calls it once per employee</span>
+<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; same     = team.FindAll(check);        <span class="c">// same result</span></pre>
+      <div class="note key"><span class="tag">Variable or method name?</span><p>Both work. When you pass <code>IsHighPaid</code>, the compiler creates the <code>Predicate&lt;Employee&gt;</code> for you (method group conversion, the short form from Lesson 2). Use a variable like <code>check</code> only when you need to choose the rule at run time or reuse it in several places.</p></div>
 
       <h4>Real use: as a method parameter</h4>
 <pre class="cs"><span class="k">static void</span> PrintTax(<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; team, <span class="t">Func</span>&lt;<span class="k">decimal</span>, <span class="k">decimal</span>&gt; taxRule)
