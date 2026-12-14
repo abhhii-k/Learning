@@ -489,6 +489,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#valref"><span>02</span>Value vs Reference</a></li>
       <li><a href="#generics"><span>03A</span>Generics &amp; Collections</a></li>
       <li><a href="#delegates"><span>03B</span>Delegates</a></li>
+      <li><a href="#lambdas"><span>03C</span>Lambdas</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -557,7 +558,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
         <tbody>
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status wait">3A, 3B done · 3C next</span></td></tr>
+          <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status wait">3A–3C done · 3D next</span></td></tr>
           <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
@@ -1065,10 +1066,120 @@ PrintTax(team, NewRegimeTax);    <span class="c">// different tax rule plugged i
       </ol></div>
     </section>
 
+    <!-- 03C LAMBDAS -->
+    <section class="ch lesson" id="lambdas">
+      <div class="ch-head"><span class="ch-no">03C</span><h2>Lambdas</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">A lambda is a <b>method without a name</b>, written right where you need it. It is always stored in a delegate (Func, Action, Predicate).</p>
+<pre class="cs"><span class="c">// Normal method</span>
+<span class="k">static bool</span> IsHighPaid(<span class="t">Employee</span> e) { <span class="k">return</span> e.Salary &gt; <span class="s">80000</span>; }
+
+<span class="c">// Same logic as a lambda: "take e, return e.Salary &gt; 80000"</span>
+e =&gt; e.Salary &gt; <span class="s">80000</span></pre>
+
+      <h3>Why we need lambdas</h3>
+      <h4>1. No tiny one-use methods</h4>
+<pre class="cs">team.FindAll(e =&gt; e.Salary &gt; <span class="s">80000</span>);
+team.FindAll(e =&gt; e.Role == <span class="s">"Developer"</span>);
+team.FindAll(e =&gt; e.City == <span class="s">"Pune"</span>);       <span class="c">// logic sits where it is used</span></pre>
+      <h4>2. Use values known only at run time</h4>
+<pre class="cs"><span class="k">decimal</span> minSalary = <span class="k">decimal</span>.Parse(<span class="t">Console</span>.ReadLine());
+
+<span class="k">static bool</span> IsAboveMin(<span class="t">Employee</span> e) =&gt; e.Salary &gt; minSalary;   <span class="c">// ✗ minSalary doesn't exist here</span>
+
+<span class="k">var</span> result = team.FindAll(e =&gt; e.Salary &gt; minSalary);           <span class="c">// ✓ the lambda can see it</span></pre>
+      <p>You can't fix the named method by adding a <code>minSalary</code> parameter, because <code>FindAll</code> needs a <code>Predicate&lt;Employee&gt;</code>: exactly one parameter. The lambda <b>captures</b> the local variable instead. This is the biggest reason lambdas are used everywhere.</p>
+
+      <h3>Method → lambda, step by step</h3>
+      <ol class="steps">
+        <li>Remove <code>static</code>, the return type and the name: <code>(Employee e) { return e.Salary &gt; 80000; }</code></li>
+        <li>Add <code>=&gt;</code>: <code>(Employee e) =&gt; { return e.Salary &gt; 80000; }</code></li>
+        <li>Remove the parameter type: <code>(e) =&gt; { return e.Salary &gt; 80000; }</code></li>
+        <li>One expression, so drop <code>{ }</code>, <code>return</code> and <code>;</code>: <code>(e) =&gt; e.Salary &gt; 80000</code></li>
+        <li>One parameter, so brackets are optional: <code>e =&gt; e.Salary &gt; 80000</code></li>
+      </ol>
+
+      <h3>The forms</h3>
+<pre class="cs">() =&gt; <span class="s">5</span>                        <span class="c">// no parameters</span>
+x =&gt; x * x                     <span class="c">// 1 parameter</span>
+(a, b) =&gt; a + b                <span class="c">// 2+ parameters: brackets required</span>
+(<span class="k">int</span> a, <span class="k">int</span> b) =&gt; a + b        <span class="c">// explicit types (optional)</span>
+
+e =&gt;                           <span class="c">// statement lambda: { } needs its own return</span>
+{
+    <span class="k">if</span> (e.Salary &gt; <span class="s">100000</span>) <span class="k">return</span> <span class="s">10000m</span>;
+    <span class="k">return</span> <span class="s">5000m</span>;
+}</pre>
+      <div class="note fix"><span class="tag">Common mistake</span><p><code>team.FindAll(e =&gt; { e.Salary &gt; 80000 });</code> is a <b>compile error</b>, not a warning. With <code>{ }</code> the body is a statement block, so it needs <code>return</code>: write <code>e =&gt; { return e.Salary &gt; 80000; }</code> or simply <code>e =&gt; e.Salary &gt; 80000</code>.</p></div>
+
+      <h3>A lambda always goes into a delegate</h3>
+<pre class="cs"><span class="t">Func</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt;    add   = (a, b) =&gt; a + b;
+<span class="t">Action</span>&lt;<span class="k">string</span>&gt;         log   = msg =&gt; <span class="t">Console</span>.WriteLine(msg);
+<span class="t">Predicate</span>&lt;<span class="t">Employee</span>&gt;    rich  = e =&gt; e.Salary &gt; <span class="s">80000</span>;
+<span class="t">Func</span>&lt;<span class="k">decimal</span>, <span class="k">decimal</span>&gt; bonus = salary =&gt; salary * <span class="s">0.10m</span>;</pre>
+      <p>The delegate type gives the compiler the parameter types. <b>Delegate</b> = the type (shape); <b>lambda</b> = a short way to write the method that goes into it.</p>
+
+      <h3>Simple example: lambdas with a List</h3>
+<pre class="cs"><span class="k">var</span> devs     = team.FindAll(e =&gt; e.Role == <span class="s">"Developer"</span>);
+<span class="k">bool</span> anyRich = team.Exists(e =&gt; e.Salary &gt; <span class="s">80000</span>);
+team.Sort((a, b) =&gt; a.Salary.CompareTo(b.Salary));
+team.ForEach(e =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"{e.Name}: {e.Salary}"</span>));</pre>
+      <p><code>FindAll</code> runs your lambda once per employee and keeps the ones where it returns <code>true</code>.</p>
+
+      <h3>Enterprise example: retry helper with lambdas</h3>
+<pre class="cs"><span class="k">public</span> <span class="t">Employee</span> GetById(<span class="k">int</span> id)
+{
+    <span class="k">return</span> <span class="t">RetryHelper</span>.Execute(
+        () =&gt; _repo.GetById(id),            <span class="c">// Func&lt;Employee&gt;: no input, captures 'id'</span>
+        <span class="s">3</span>,
+        msg =&gt; _logger.LogWarning(msg));    <span class="c">// Action&lt;string&gt;</span>
+}</pre>
+      <p><code>_repo.GetById</code> needs an <code>int</code>, but <code>Func&lt;T&gt;</code> takes no input, so it can't be passed directly. The lambda wraps the call and captures <code>id</code>. <code>T</code> is inferred as <code>Employee</code> from the lambda's return type, so <code>Execute</code> returns an <code>Employee</code> (type inference).</p>
+
+      <h4>The same thing without a lambda</h4>
+<pre class="cs"><span class="c">// ✗ Field version: works, but NOT safe when two requests run at once</span>
+<span class="k">private int</span> _currentId;
+<span class="k">private</span> <span class="t">Employee</span> GetByCurrentId() =&gt; _repo.GetById(_currentId);
+<span class="k">public</span> <span class="t">Employee</span> GetById(<span class="k">int</span> id)
+{
+    _currentId = id;                                  <span class="c">// a second request can overwrite this</span>
+    <span class="k">return</span> <span class="t">RetryHelper</span>.Execute(GetByCurrentId, <span class="s">3</span>, LogWarning);
+}
+
+<span class="c">// ✓ Helper-class version: safe, ~20 lines</span>
+<span class="k">private class</span> <span class="t">GetByIdCall</span>
+{
+    <span class="k">public</span> <span class="t">EmployeeRepository</span> Repo;
+    <span class="k">public int</span> Id;
+    <span class="k">public</span> <span class="t">Employee</span> Run() =&gt; Repo.GetById(Id);
+}
+<span class="k">private void</span> LogWarning(<span class="k">string</span> msg) =&gt; _logger.LogWarning(msg);
+<span class="k">public</span> <span class="t">Employee</span> GetById(<span class="k">int</span> id)
+{
+    <span class="k">var</span> call = <span class="k">new</span> <span class="t">GetByIdCall</span> { Repo = _repo, Id = id };   <span class="c">// own object per call</span>
+    <span class="k">return</span> <span class="t">RetryHelper</span>.Execute(call.Run, <span class="s">3</span>, LogWarning);
+}</pre>
+      <div class="note key"><span class="tag">What the compiler does</span><p>The helper-class version is almost exactly what the compiler generates for the lambda: a hidden class (like <code>&lt;&gt;c__DisplayClass0_0</code>) holding <code>id</code> and <code>this</code>, with the lambda body as its method. That hidden class is a <b>closure</b>, and it is what "capturing a variable" means.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What is a lambda expression?</summary><div class="a"><p>"An anonymous method written inline with =&gt;. It is always converted to a delegate such as Func, Action or Predicate, or to an expression tree for IQueryable."</p></div></details>
+        <details><summary>Why use lambdas instead of named methods?</summary><div class="a"><p>"They keep one-off logic where it is used, and they can capture local variables, like a filter value entered at run time, which a named method with a fixed delegate signature cannot."</p></div></details>
+        <details><summary>Delegate vs lambda?</summary><div class="a"><p>"A delegate is the type that describes the method's shape. A lambda is a short way to write the method that goes into that delegate."</p></div></details>
+        <details><summary>What happens when a lambda uses an outer variable?</summary><div class="a"><p>"The compiler generates a closure class that holds the variable, and each call gets its own instance. Doing it by hand needs a helper class; a field-based workaround is not thread-safe."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Convert to a lambda: <code>static int Square(int x) { return x * x; }</code></li>
+        <li>What's wrong here? <code>team.FindAll(e =&gt; { e.Salary &gt; 80000 });</code></li>
+        <li>Why can a lambda use a local variable like <code>minSalary</code>, while a separate named method can't?</li>
+        <li>Why can't <code>_repo.GetById</code> be passed to <code>RetryHelper.Execute</code> directly, the way <code>_repo.GetAllFromDb</code> can?</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 3C: Lambdas</b>, then 3D multicast, events and callbacks.</p>
+      <p>Next: <b>Topic 3D: multicast delegates, events and callbacks</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
