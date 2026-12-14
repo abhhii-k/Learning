@@ -8,7 +8,7 @@ Built 2026-12-14 from Abhi's 18 interview topic areas, plus the topics that were
 Employee / Manager / Developer code, interview questions with polished answers, then a short quiz.
 
 **Session budget:** weekdays 45-60 min (1 chapter), weekends 3-4 h (2-3 chapters or a SQL / Azure hands-on lab).
-58 chapters (55 teaching chapters + 3 final-round sessions), so roughly 12-13 weeks at ~4-5 chapters a week.
+73 chapters: Parts A-E (55) take about 12 weeks, Part G AI engineering (15) about 4 more, then the 3 final-round sessions.
 
 **Status key:** ✅ done · 🔁 quick revision (already learnt, recap + quiz only) · 🟡 partly done · ⬜ new
 **➕** = a topic that was not in the original list but is commonly asked.
@@ -95,7 +95,30 @@ SQL is taught from the basics, because it is the weakest area.
 | E2 | Creational patterns | Singleton, Factory, Builder | ⬜ |
 | E3 | Behavioural and structural | Strategy, ➕ Decorator, ➕ Mediator, Repository, DI as a pattern | ⬜ |
 | E4 | CQRS basics | CQRS, ➕ MediatR, ➕ when it is overkill | ⬜ |
-| E5 | ➕ System design basics | ➕ monolith vs microservices, ➕ horizontal scaling, ➕ load balancer, caching, queues, ➕ design a RAG chat system | ⬜ |
+| E5 | ➕ System design basics | ➕ monolith vs microservices, ➕ horizontal scaling, ➕ load balancer, caching, queues | ⬜ |
+
+## Part G. AI engineering: GenAI, RAG, agents, MCP
+
+Not in the original 25/25/20/20/10 split. It runs in Months 3-5 of the main plan, after Parts A-E,
+and every chapter feeds the capstone "Enterprise Knowledge Assistant".
+
+| # | Chapter | Covers | Status |
+|---|---|---|---|
+| G1 | LLM basics | tokens, context window, temperature, top-p, model choice, Azure OpenAI in Microsoft Foundry | ⬜ |
+| G2 | Prompt engineering | system prompts, few-shot, chain of thought, structured output (JSON schema) | ⬜ |
+| G3 | Calling LLMs from .NET | Microsoft.Extensions.AI `IChatClient`, chat history, streaming to Angular | ⬜ |
+| G4 | Tool / function calling | how tool calls work, `AIFunction`, letting the model call your C# code | ⬜ |
+| G5 | Embeddings and vector search | embeddings, cosine similarity, vector stores, Microsoft.Extensions.VectorData | ⬜ |
+| G6 | RAG fundamentals | chunking, retrieval, grounding, citations, reducing hallucinations | ⬜ |
+| G7 | Azure AI Search | indexes, indexers, hybrid search (keyword + vector), semantic ranker | ⬜ |
+| G8 | Advanced RAG | query rewriting, reranking, chunk size trade-offs, when RAG fails | ⬜ |
+| G9 | AI agents | Microsoft Agent Framework, planning, memory, multi-agent workflows | ⬜ |
+| G10 | MCP (Model Context Protocol) | hosts, clients, servers, tools / resources / prompts, build an MCP server in C# | ⬜ |
+| G11 | Evaluating AI apps | groundedness, relevance, LLM-as-judge, test sets in the CI pipeline | ⬜ |
+| G12 | Responsible AI and security | content safety, prompt injection, jailbreaks, PII, Entra ID doc-level security | ⬜ |
+| G13 | Production AI | token cost, latency, caching, rate limits, fallback models, App Insights tracing | ⬜ |
+| G14 | Python basics for AI engineers | enough Python to read AI samples and notebooks | ⬜ |
+| G15 | AI system design | design a RAG chatbot / the Enterprise Knowledge Assistant end to end | ⬜ |
 
 ## Part F. Final interview round
 
@@ -128,6 +151,14 @@ SQL is taught from the basics, because it is the weakest area.
 | How do you debug production issues? | D6 |
 | Explain the CI/CD pipeline you built | D9, F2 |
 | What Azure services have you worked with? | D2-D5, F2 |
+| What is RAG and why use it? | G6 |
+| How do you reduce hallucinations? | G6, G11 |
+| Embeddings vs keyword search, what is hybrid search? | G5, G7 |
+| How does tool calling work? | G4 |
+| What is MCP? | G10 |
+| How do you protect an LLM app from prompt injection? | G12 |
+| How do you control LLM cost and latency? | G13 |
+| Design a RAG chatbot for company documents | G15 |
 
 ---
 
@@ -135,4 +166,4 @@ SQL is taught from the basics, because it is the weakest area.
 
 - **Mon-Fri:** one chapter a day. Alternate C# / ASP.NET Core days with SQL days so SQL keeps moving.
 - **Sat-Sun:** one Azure / DevOps chapter with a hands-on lab, plus a 🔁 revision chapter and a mini mock.
-- GenAI (Azure OpenAI, RAG, Agent Framework) stays in Months 3-4 of the main plan and feeds the capstone "Enterprise Knowledge Assistant".
+- Part G (GenAI, RAG, agents, MCP) starts after Parts A-E and feeds the capstone "Enterprise Knowledge Assistant".
