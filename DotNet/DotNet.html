@@ -490,6 +490,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#generics"><span>03A</span>Generics &amp; Collections</a></li>
       <li><a href="#delegates"><span>03B</span>Delegates</a></li>
       <li><a href="#lambdas"><span>03C</span>Lambdas</a></li>
+      <li><a href="#events"><span>03D</span>Multicast · Events · Callbacks</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -558,8 +559,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
         <tbody>
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status wait">3A–3C done · 3D next</span></td></tr>
-          <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">Next</span></td></tr>
           <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
@@ -1176,10 +1177,190 @@ team.ForEach(e =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"
       </ol></div>
     </section>
 
+    <!-- 03D MULTICAST, EVENTS, CALLBACKS -->
+    <section class="ch lesson" id="events">
+      <div class="ch-head"><span class="ch-no">03D</span><h2>Multicast, Events &amp; Callbacks</h2><span class="newtag">Lesson</span></div>
+      <p class="lede"><b>Multicast</b>: one delegate holds many methods. <b>Event</b>: a multicast delegate with protection. <b>Callback</b>: a delegate passed as a method parameter.</p>
+
+      <h3>1. Multicast delegates</h3>
+<pre class="cs"><span class="k">static void</span> SendEmail(<span class="k">string</span> msg) =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Email: {msg}"</span>);
+<span class="k">static void</span> SendSms(<span class="k">string</span> msg)   =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"SMS: {msg}"</span>);
+
+<span class="t">Action</span>&lt;<span class="k">string</span>&gt; notify = SendEmail;
+notify += SendSms;                                       <span class="c">// add</span>
+notify += msg =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Log: {msg}"</span>);      <span class="c">// lambdas too</span>
+notify(<span class="s">"Salary credited"</span>);   <span class="c">// Email / SMS / Log, in the order added</span>
+
+notify -= SendSms;                                       <span class="c">// remove</span></pre>
+      <div class="note fix"><span class="tag">Three traps</span><ul>
+        <li><b>Func returns only the last value</b>: <code>Func&lt;int&gt; f = () =&gt; 1; f += () =&gt; 2; f += () =&gt; 3;</code> → <code>f()</code> is <code>3</code>. Use multicast with <code>Action</code>.</li>
+        <li><b><code>-=</code> with a new lambda removes nothing</b>: it is a different object. Store the lambda in a variable, then <code>+=</code> / <code>-=</code> that variable.</li>
+        <li><b>If one method throws, the rest don't run.</b></li>
+      </ul></div>
+
+      <h3>2. Events</h3>
+      <h4>Problem: a public delegate field</h4>
+<pre class="cs"><span class="k">public</span> <span class="t">Action</span>&lt;<span class="k">string</span>&gt; SalaryPaid;   <span class="c">// no 'event'</span>
+
+payroll.SalaryPaid = name =&gt; <span class="t">Console</span>.WriteLine(<span class="s">"Hacked"</span>);   <span class="c">// '=' wipes ALL subscribers</span>
+payroll.SalaryPaid(<span class="s">"Ravi"</span>);                                     <span class="c">// fires it without paying anyone</span></pre>
+      <h4>Fix: the event keyword</h4>
+<pre class="cs"><span class="k">public class</span> <span class="t">Payroll</span>
+{
+    <span class="k">public event</span> <span class="t">Action</span>&lt;<span class="k">string</span>&gt;? SalaryPaid;   <span class="c">// the event</span>
+
+    <span class="k">public void</span> Pay(<span class="k">string</span> name)                 <span class="c">// a NORMAL method</span>
+    {
+        <span class="t">Console</span>.WriteLine(<span class="s">$"Paid {name}"</span>);
+        SalaryPaid?.Invoke(name);                   <span class="c">// raise = call every subscriber</span>
+    }
+}
+
+<span class="k">var</span> payroll = <span class="k">new</span> <span class="t">Payroll</span>();
+payroll.SalaryPaid += name =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Email to {name}"</span>);   <span class="c">// subscribers are stored</span>
+payroll.SalaryPaid += name =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Audit: {name}"</span>);
+payroll.Pay(<span class="s">"Asha"</span>);                                                   <span class="c">// call Pay normally</span>
+
+<span class="c">// Outside the class:</span>
+<span class="c">// payroll.SalaryPaid = null;      ✗ CS0070</span>
+<span class="c">// payroll.SalaryPaid("Ravi");     ✗ CS0070   (only += and -= are allowed)</span></pre>
+<pre class="out">Paid Asha
+Email to Asha
+Audit: Asha</pre>
+      <div class="flow">
+        <span class="box">payroll.Pay("Asha")<small>you call it normally</small></span><span class="arr">→</span>
+        <span class="box">SalaryPaid?.Invoke("Asha")<small>raised inside Pay</small></span><span class="arr">→</span>
+        <span class="box">subscriber 1<small>Email to Asha</small></span>
+        <span class="box">subscriber 2<small>Audit: Asha</small></span>
+      </div>
+      <p><code>Pay</code> is <b>not</b> stored in the event. The <b>publisher</b> (<code>Payroll</code>) decides <b>when</b> to notify; the <b>subscribers</b> decide <b>what to do</b>.</p>
+
+      <h4>Standard pattern: <code>EventHandler&lt;T&gt;</code></h4>
+<pre class="cs"><span class="c">// Built into .NET:</span>
+<span class="k">public delegate void</span> <span class="t">EventHandler</span>&lt;<span class="t">TEventArgs</span>&gt;(<span class="k">object</span>? sender, <span class="t">TEventArgs</span> e);</pre>
+      <ul>
+        <li><code>sender</code>: <b>who</b> raised the event. <code>e</code>: <b>the data</b>, in one class deriving from <code>EventArgs</code>.</li>
+        <li>Adding a property to the data class later doesn't break subscribers, unlike changing <code>Action&lt;string&gt;</code> to <code>Action&lt;string, decimal&gt;</code>.</li>
+      </ul>
+<pre class="cs"><span class="k">public class</span> <span class="t">SalaryPaidEventArgs</span> : <span class="t">EventArgs</span>
+{
+    <span class="k">public string</span> Name { <span class="k">get</span>; <span class="k">init</span>; } = <span class="s">""</span>;
+    <span class="k">public decimal</span> Amount { <span class="k">get</span>; <span class="k">init</span>; }
+}
+
+<span class="k">public class</span> <span class="t">Payroll</span>
+{
+    <span class="k">public event</span> <span class="t">EventHandler</span>&lt;<span class="t">SalaryPaidEventArgs</span>&gt;? SalaryPaid;
+
+    <span class="k">public void</span> Pay(<span class="k">string</span> name, <span class="k">decimal</span> amount)
+    {
+        <span class="t">Console</span>.WriteLine(<span class="s">$"Paid {name}"</span>);
+        SalaryPaid?.Invoke(<span class="k">this</span>, <span class="k">new</span> <span class="t">SalaryPaidEventArgs</span> { Name = name, Amount = amount });
+    }
+}</pre>
+      <h4>Subscribers: normal methods or lambdas</h4>
+<pre class="cs"><span class="c">// Normal methods: same shape as EventHandler&lt;SalaryPaidEventArgs&gt; (sender, e) and void</span>
+<span class="k">public class</span> <span class="t">EmailService</span>
+{
+    <span class="k">public void</span> OnSalaryPaid(<span class="k">object</span>? sender, <span class="t">SalaryPaidEventArgs</span> e)
+        =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Email to {e.Name}: {e.Amount}"</span>);
+}
+<span class="k">public class</span> <span class="t">AuditService</span>
+{
+    <span class="k">public void</span> OnSalaryPaid(<span class="k">object</span>? sender, <span class="t">SalaryPaidEventArgs</span> e)
+        =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Audit: {e.Name} paid {e.Amount}"</span>);
+}
+
+<span class="k">var</span> payroll = <span class="k">new</span> <span class="t">Payroll</span>();
+<span class="k">var</span> email = <span class="k">new</span> <span class="t">EmailService</span>();
+<span class="k">var</span> audit = <span class="k">new</span> <span class="t">AuditService</span>();
+
+payroll.SalaryPaid += email.OnSalaryPaid;     <span class="c">// normal method: no brackets</span>
+payroll.SalaryPaid += audit.OnSalaryPaid;
+payroll.SalaryPaid += (sender, e) =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"Lambda: {e.Name}"</span>);   <span class="c">// lambda</span>
+
+payroll.Pay(<span class="s">"Asha"</span>, <span class="s">90000</span>);
+
+payroll.SalaryPaid -= email.OnSalaryPaid;     <span class="c">// ✓ named methods can be removed easily</span></pre>
+<pre class="out">Paid Asha
+Email to Asha: 90000
+Audit: Asha paid 90000
+Lambda: Asha</pre>
+      <p>Normal methods suit real services (reusable, testable, easy to unsubscribe). Lambdas suit small one-off handlers. You see the same pattern in UI code: <code>button.Click += (sender, e) =&gt; ...</code>.</p>
+
+      <h3>3. Callbacks</h3>
+      <p>A callback is a <b>method passed as a parameter</b>, so the method you call can run it at the right moment. You have already used them: <code>ProcessOperation(calc.Add)</code>, <code>FindAll(e =&gt; ...)</code>, the retry helper's log lambda.</p>
+<pre class="cs"><span class="k">static void</span> ProcessPayroll(<span class="t">List</span>&lt;<span class="k">string</span>&gt; names, <span class="t">Action</span>&lt;<span class="k">string</span>&gt; onPaid)   <span class="c">// callback parameter</span>
+{
+    <span class="k">foreach</span> (<span class="k">var</span> name <span class="k">in</span> names)
+    {
+        <span class="t">Console</span>.WriteLine(<span class="s">$"Paying {name}"</span>);
+        onPaid(name);                     <span class="c">// call back the caller</span>
+    }
+}
+
+ProcessPayroll(names, name =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"  Done: {name}"</span>));</pre>
+<pre class="out">Paying Asha
+  Done: Asha
+Paying Ravi
+  Done: Ravi</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>Callback</th><th>Event</th></tr></thead>
+        <tbody>
+          <tr><td>How you give your method</td><td>as a <b>parameter</b> in the call</td><td>with <code>+=</code>, before the call</td></tr>
+          <tr><td>Listeners</td><td>usually <b>one</b> (the caller)</td><td><b>many</b></td></tr>
+          <tr><td>Lifetime</td><td>only that <b>one call</b></td><td>until <code>-=</code></td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Rule:</b> only the caller needs to know → callback. Many parts of the app need to know every time → event.</p>
+
+      <h3>Enterprise example: bulk employee import</h3>
+      <p>Importing 10,000 employees from Excel. The UI needs progress for <b>this run</b> (one listener → <b>callback</b>). Email, audit and cache services react to <b>every</b> imported employee (many listeners → <b>event</b>).</p>
+<pre class="cs"><span class="k">public class</span> <span class="t">EmployeeImporter</span>
+{
+    <span class="k">public event</span> <span class="t">EventHandler</span>&lt;<span class="t">Employee</span>&gt;? EmployeeImported;                 <span class="c">// event: many listeners</span>
+
+    <span class="k">public void</span> Import(<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; rows, <span class="t">Action</span>&lt;<span class="k">int</span>, <span class="k">int</span>&gt; onProgress)   <span class="c">// callback: (done, total)</span>
+    {
+        <span class="k">for</span> (<span class="k">int</span> i = <span class="s">0</span>; i &lt; rows.Count; i++)
+        {
+            <span class="c">// ... validate + save rows[i] ...</span>
+            EmployeeImported?.Invoke(<span class="k">this</span>, rows[i]);                       <span class="c">// notify all subscribers</span>
+            onProgress(i + <span class="s">1</span>, rows.Count);                                <span class="c">// tell the caller</span>
+        }
+    }
+}
+
+<span class="c">// Setup once at app start</span>
+<span class="k">var</span> importer = <span class="k">new</span> <span class="t">EmployeeImporter</span>();
+importer.EmployeeImported += (sender, e) =&gt; emailService.SendWelcome(e);
+importer.EmployeeImported += (sender, e) =&gt; auditService.Log(<span class="s">$"Imported {e.Name}"</span>);
+
+<span class="c">// One import run with its own progress callback</span>
+importer.Import(rows, (done, total) =&gt; <span class="t">Console</span>.WriteLine(<span class="s">$"{done}/{total} imported"</span>));</pre>
+      <div class="note fix"><span class="tag">Memory leak trap</span><p>An event holds a reference to every subscriber. If a short-lived object subscribes to a long-lived event and never does <code>-=</code>, the GC can never free it (Topic 2: an object with a reference left isn't collected). Unsubscribe when the subscriber is done.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What is a multicast delegate?</summary><div class="a"><p>"A delegate holding several methods, added with += and removed with -=. Invoking it runs them all in order. With a Func, only the last return value comes back."</p></div></details>
+        <details><summary>Delegate vs event?</summary><div class="a"><p>"An event wraps a delegate so outside code can only subscribe or unsubscribe. Only the owning class can raise or clear it."</p></div></details>
+        <details><summary>What is the standard event pattern?</summary><div class="a"><p>"EventHandler&lt;TEventArgs&gt;, with object sender and a class deriving from EventArgs that carries the data."</p></div></details>
+        <details><summary>Callback vs event?</summary><div class="a"><p>"A callback is a delegate passed as a parameter for one call, usually one listener. An event is a long-lived subscription with many listeners."</p></div></details>
+        <details><summary>How can events cause memory leaks?</summary><div class="a"><p>"The event holds a reference to every subscriber. If a short-lived subscriber never unsubscribes, the GC can't free it."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>What does this print? <code>Action a = () =&gt; Console.Write("A"); a += () =&gt; Console.Write("B"); a += () =&gt; Console.Write("C"); a();</code></li>
+        <li><code>public event Action&lt;string&gt; SalaryPaid;</code>: is <code>payroll.SalaryPaid = null;</code> OK from outside the class? Why?</li>
+        <li>Does <code>notify += msg =&gt; Console.WriteLine(msg); notify -= msg =&gt; Console.WriteLine(msg);</code> remove the handler?</li>
+        <li>Callback or event? a) <code>GenerateReport()</code> tells its caller the percentage done. b) Every placed order must update inventory, email and billing.</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 3D: multicast delegates, events and callbacks</b>.</p>
+      <p>Next: <b>Topic 4: LINQ and deferred execution</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
