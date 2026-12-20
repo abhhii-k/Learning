@@ -491,6 +491,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#delegates"><span>03B</span>Delegates</a></li>
       <li><a href="#lambdas"><span>03C</span>Lambdas</a></li>
       <li><a href="#events"><span>03D</span>Multicast · Events · Callbacks</a></li>
+      <li><a href="#linq"><span>04A</span>LINQ Basics</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -560,7 +561,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
           <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>4</td><td>LINQ and deferred execution</td><td><span class="status todo">Next</span></td></tr>
+          <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status wait">4A done · 4B next</span></td></tr>
           <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
@@ -1357,10 +1358,143 @@ importer.Import(rows, (done, total) =&gt; <span class="t">Console</span>.WriteLi
       </ol></div>
     </section>
 
+    <!-- 04A LINQ BASICS -->
+    <section class="ch lesson" id="linq">
+      <div class="ch-head"><span class="ch-no">04A</span><h2>LINQ Basics &amp; Key Operators</h2><span class="newtag">Lesson</span></div>
+      <p class="lede"><b>LINQ</b> (Language Integrated Query) is a set of methods for querying collections (filter, sort, pick fields, group, count) without writing loops. Every LINQ method takes a <b>lambda</b> (a <code>Func</code>).</p>
+
+      <h3>Without LINQ vs with LINQ</h3>
+      <div class="grid2">
+        <div>
+<pre class="cs"><span class="k">var</span> devs = <span class="k">new</span> <span class="t">List</span>&lt;<span class="t">Employee</span>&gt;();
+<span class="k">foreach</span> (<span class="k">var</span> e <span class="k">in</span> team)
+    <span class="k">if</span> (e.Role == <span class="s">"Developer"</span>)
+        devs.Add(e);
+devs.Sort((a, b) =&gt; b.Salary.CompareTo(a.Salary));
+<span class="k">var</span> names = <span class="k">new</span> <span class="t">List</span>&lt;<span class="k">string</span>&gt;();
+<span class="k">foreach</span> (<span class="k">var</span> e <span class="k">in</span> devs)
+    names.Add(e.Name);</pre>
+        </div>
+        <div>
+<pre class="cs"><span class="k">var</span> names = team
+    .Where(e =&gt; e.Role == <span class="s">"Developer"</span>)   <span class="c">// filter</span>
+    .OrderByDescending(e =&gt; e.Salary)    <span class="c">// sort</span>
+    .Select(e =&gt; e.Name)                 <span class="c">// pick a field</span>
+    .ToList();</pre>
+        </div>
+      </div>
+
+      <h3>Sample data</h3>
+<pre class="cs"><span class="k">var</span> team = <span class="k">new</span> <span class="t">List</span>&lt;<span class="t">Employee</span>&gt;
+{
+    <span class="k">new</span>() { Name = <span class="s">"Asha"</span>,  Role = <span class="s">"Manager"</span>,   City = <span class="s">"Pune"</span>,      Salary = <span class="s">90000</span> },
+    <span class="k">new</span>() { Name = <span class="s">"Ravi"</span>,  Role = <span class="s">"Developer"</span>, City = <span class="s">"Pune"</span>,      Salary = <span class="s">50000</span> },
+    <span class="k">new</span>() { Name = <span class="s">"Kiran"</span>, Role = <span class="s">"Developer"</span>, City = <span class="s">"Bengaluru"</span>, Salary = <span class="s">70000</span> },
+    <span class="k">new</span>() { Name = <span class="s">"Meena"</span>, Role = <span class="s">"Tester"</span>,    City = <span class="s">"Bengaluru"</span>, Salary = <span class="s">40000</span> },
+    <span class="k">new</span>() { Name = <span class="s">"Arjun"</span>, Role = <span class="s">"Developer"</span>, City = <span class="s">"Pune"</span>,      Salary = <span class="s">85000</span> },
+};</pre>
+
+      <h3>The operators that matter</h3>
+<pre class="cs"><span class="c">// Where: filter (lambda returns bool)</span>
+team.Where(e =&gt; e.Role == <span class="s">"Developer"</span>);              <span class="c">// Ravi, Kiran, Arjun</span>
+
+<span class="c">// Select: transform / pick fields</span>
+team.Select(e =&gt; e.Name);                               <span class="c">// "Asha", "Ravi", ...</span>
+team.Select(e =&gt; <span class="k">new</span> { e.Name, e.City });               <span class="c">// anonymous object with 2 fields</span>
+
+<span class="c">// OrderBy / OrderByDescending / ThenBy: sort</span>
+team.OrderByDescending(e =&gt; e.Salary);                  <span class="c">// Asha, Arjun, Kiran, Ravi, Meena</span>
+team.OrderBy(e =&gt; e.City).ThenBy(e =&gt; e.Name);          <span class="c">// Kiran, Meena | Arjun, Asha, Ravi</span>
+
+<span class="c">// Any / All / Count</span>
+team.Any(e =&gt; e.Role == <span class="s">"Tester"</span>);                     <span class="c">// True  (stops at the first match: better than Count() &gt; 0)</span>
+team.All(e =&gt; e.Salary &gt; <span class="s">30000</span>);                       <span class="c">// True</span>
+team.Count(e =&gt; e.City == <span class="s">"Pune"</span>);                     <span class="c">// 3</span>
+
+<span class="c">// Sum / Average / Max / Min</span>
+team.Sum(e =&gt; e.Salary);                                <span class="c">// 335000</span>
+team.Average(e =&gt; e.Salary);                            <span class="c">// 67000</span>
+team.Max(e =&gt; e.Salary);                                <span class="c">// 90000</span>
+
+<span class="c">// GroupBy: each group has a Key and its items</span>
+<span class="k">foreach</span> (<span class="k">var</span> g <span class="k">in</span> team.GroupBy(e =&gt; e.City))
+    <span class="t">Console</span>.WriteLine(<span class="s">$"{g.Key}: {g.Count()} people, avg {g.Average(e =&gt; e.Salary)}"</span>);
+<span class="c">// Pune: 3 people, avg 75000</span>
+<span class="c">// Bengaluru: 2 people, avg 55000</span>
+
+<span class="c">// Skip / Take: paging</span>
+team.Skip((page - <span class="s">1</span>) * pageSize).Take(pageSize);        <span class="c">// page 2, size 2: Kiran, Meena</span>
+
+<span class="c">// Distinct</span>
+team.Select(e =&gt; e.City).Distinct();                    <span class="c">// Pune, Bengaluru</span></pre>
+
+      <h3>Getting one item: First vs Single</h3>
+<pre class="cs">team.First(e =&gt; e.City == <span class="s">"Pune"</span>);               <span class="c">// Asha (first match)</span>
+team.First(e =&gt; e.City == <span class="s">"Chennai"</span>);            <span class="c">// ✗ InvalidOperationException: no match</span>
+team.FirstOrDefault(e =&gt; e.City == <span class="s">"Chennai"</span>);   <span class="c">// null</span>
+team.Single(e =&gt; e.Name == <span class="s">"Asha"</span>);              <span class="c">// Asha: exactly one</span>
+team.Single(e =&gt; e.City == <span class="s">"Pune"</span>);              <span class="c">// ✗ InvalidOperationException: 3 matches</span></pre>
+      <div class="tbl"><table>
+        <thead><tr><th>Method</th><th>0 matches</th><th>1 match</th><th>2+ matches</th></tr></thead>
+        <tbody>
+          <tr><td><code>First</code></td><td class="no">exception</td><td>item</td><td>first item</td></tr>
+          <tr><td><code>FirstOrDefault</code></td><td>null / default</td><td>item</td><td>first item</td></tr>
+          <tr><td><code>Single</code></td><td class="no">exception</td><td>item</td><td class="no">exception</td></tr>
+          <tr><td><code>SingleOrDefault</code></td><td>null / default</td><td>item</td><td class="no">exception</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note key"><span class="tag">Rule</span><p>Must be exactly one (Id, unique email) → <code>Single</code> / <code>SingleOrDefault</code>: a duplicate throws, which exposes a data bug. "Maybe not found" is normal → <code>FirstOrDefault</code>. "Default" is <code>null</code> for classes like Employee, <code>0</code> for <code>int</code>.</p></div>
+
+      <h3>Chaining</h3>
+<pre class="cs"><span class="k">var</span> result = team
+    .Where(e =&gt; e.City == <span class="s">"Pune"</span>)          <span class="c">// Asha, Ravi, Arjun</span>
+    .OrderByDescending(e =&gt; e.Salary)      <span class="c">// Asha, Arjun, Ravi</span>
+    .Select(e =&gt; e.Name)                   <span class="c">// "Asha", "Arjun", "Ravi"</span>
+    .ToList();</pre>
+      <p>Each method takes the previous result and passes its output on. Query syntax (<code>from e in team where ... select e.Name</code>) does the same; real code mostly uses method syntax.</p>
+
+      <h3>Enterprise example: employee search API</h3>
+<pre class="cs"><span class="k">public record</span> <span class="t">EmployeeDto</span>(<span class="k">string</span> Name, <span class="k">string</span> Role, <span class="k">decimal</span> Salary);
+
+<span class="k">public</span> <span class="t">List</span>&lt;<span class="t">EmployeeDto</span>&gt; Search(<span class="k">string</span>? city, <span class="k">decimal</span>? minSalary, <span class="k">int</span> page, <span class="k">int</span> pageSize)
+{
+    <span class="t">IEnumerable</span>&lt;<span class="t">Employee</span>&gt; query = _employees;
+
+    <span class="k">if</span> (!<span class="k">string</span>.IsNullOrEmpty(city))
+        query = query.Where(e =&gt; e.City == city);               <span class="c">// optional filter</span>
+    <span class="k">if</span> (minSalary.HasValue)
+        query = query.Where(e =&gt; e.Salary &gt;= minSalary.Value);  <span class="c">// optional filter</span>
+
+    <span class="k">return</span> query
+        .OrderByDescending(e =&gt; e.Salary)
+        .Skip((page - <span class="s">1</span>) * pageSize)
+        .Take(pageSize)
+        .Select(e =&gt; <span class="k">new</span> <span class="t">EmployeeDto</span>(e.Name, e.Role, e.Salary))   <span class="c">// projection: only what the UI needs</span>
+        .ToList();
+}
+<span class="c">// Search("Pune", 60000, 1, 10) → Asha 90000, Arjun 85000</span></pre>
+      <p>Two everyday patterns: <b>build the query step by step</b> (add a <code>Where</code> only if that filter was given) and <b>project to a DTO</b> with <code>Select</code>. With EF Core the same code becomes SQL (4B).</p>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What is LINQ?</summary><div class="a"><p>"A set of query methods like Where, Select, OrderBy and GroupBy that work on any collection. Each takes a lambda, so queries are short, readable and type-safe."</p></div></details>
+        <details><summary>First vs FirstOrDefault vs Single vs SingleOrDefault?</summary><div class="a"><p>"First and Single throw when nothing matches; the OrDefault versions return null or default. Single and SingleOrDefault also throw when more than one item matches, so I use them when the data must be unique, like an Id or email."</p></div></details>
+        <details><summary>Any() vs Count() &gt; 0?</summary><div class="a"><p>"Any stops at the first match; Count goes through everything. Use Any to check existence."</p></div></details>
+        <details><summary>What does Select do?</summary><div class="a"><p>"It projects each item into a new shape, for example a DTO with only the fields the client needs."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>What exactly does <code>team.Where(e =&gt; e.Salary &gt; 60000).Select(e =&gt; e.Name).ToList()</code> return?</li>
+        <li>What does <code>team.Count(e =&gt; e.Role == "Developer")</code> return?</li>
+        <li>What happens? a) <code>team.First(e =&gt; e.Salary &gt; 100000)</code> b) <code>team.FirstOrDefault(e =&gt; e.Salary &gt; 100000)</code> c) <code>team.Single(e =&gt; e.Role == "Developer")</code></li>
+        <li>Finding a user by email at login, where there must be exactly one: First or Single? Why?</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 4: LINQ and deferred execution</b>.</p>
+      <p>Next: <b>Topic 4B: deferred execution and IEnumerable vs IQueryable</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
