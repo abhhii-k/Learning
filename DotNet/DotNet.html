@@ -492,6 +492,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#lambdas"><span>03C</span>Lambdas</a></li>
       <li><a href="#events"><span>03D</span>Multicast · Events · Callbacks</a></li>
       <li><a href="#linq"><span>04A</span>LINQ Basics</a></li>
+      <li><a href="#deferred"><span>04B</span>Deferred &amp; IQueryable</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -561,8 +562,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
           <tr><td>1</td><td>What is .NET and the CLR</td><td><span class="status done">Done</span></td></tr>
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
           <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status wait">4A done · 4B next</span></td></tr>
-          <tr><td>5</td><td>async/await and Task</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>5</td><td>async/await and Task</td><td><span class="status wait">Next</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>8</td><td>EF Core basics (DbContext, migrations, relationships, tracking)</td><td><span class="status todo">To do</span></td></tr>
@@ -1491,10 +1492,140 @@ team.Single(e =&gt; e.City == <span class="s">"Pune"</span>);              <span
       </ol></div>
     </section>
 
+    <section class="ch lesson" id="deferred">
+      <div class="ch-head"><span class="ch-no">04B</span><h2>Deferred Execution &amp; IEnumerable vs IQueryable</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">A LINQ query like <code>Where</code> or <code>Select</code> does <b>not run when you write it</b>; it only describes the query. It runs when you read the results. With EF Core, <b>where</b> it runs (in C# or in SQL Server) depends on whether you hold an <code>IEnumerable</code> or an <code>IQueryable</code>.</p>
+
+      <h3>Deferred execution: see it happen</h3>
+<pre class="cs"><span class="k">var</span> team = <span class="k">new</span> <span class="t">List</span>&lt;<span class="t">Employee</span>&gt;
+{
+    <span class="k">new</span>() { Name = <span class="s">"Ravi"</span>,  Salary = <span class="s">50000</span> },
+    <span class="k">new</span>() { Name = <span class="s">"Kiran"</span>, Salary = <span class="s">70000</span> }
+};
+
+<span class="k">var</span> rich = team.Where(e =&gt;
+{
+    <span class="t">Console</span>.WriteLine(<span class="s">$"Checking {e.Name}"</span>);
+    <span class="k">return</span> e.Salary &gt; <span class="s">60000</span>;
+});
+
+<span class="t">Console</span>.WriteLine(<span class="s">"Query defined"</span>);
+team.Add(<span class="k">new</span>() { Name = <span class="s">"Arjun"</span>, Salary = <span class="s">85000</span> });
+
+<span class="k">foreach</span> (<span class="k">var</span> e <span class="k">in</span> rich)
+    <span class="t">Console</span>.WriteLine(<span class="s">$"Result: {e.Name}"</span>);</pre>
+      <div class="grid2">
+        <div>
+          <p><b>Deferred</b> (as written)</p>
+<pre class="cs">Query defined
+Checking Ravi
+Checking Kiran
+Result: Kiran
+Checking Arjun
+Result: Arjun</pre>
+        </div>
+        <div>
+          <p><b>Immediate</b> (add <code>.ToList()</code> to the Where line)</p>
+<pre class="cs">Checking Ravi
+Checking Kiran
+Query defined
+Result: Kiran</pre>
+        </div>
+      </div>
+      <ol class="steps">
+        <li>The <code>Where</code> line runs no lambda. It only builds a query object (source + filter), so "Query defined" prints first.</li>
+        <li>Arjun is added <b>after</b> the query is defined and still appears, because the query has not run yet.</li>
+        <li>Each <code>foreach</code> step asks for the next item; <code>Where</code> checks items until one passes. Items <b>stream</b> one by one (checking and printing are interleaved).</li>
+        <li>With <code>.ToList()</code> the query runs on that line and the result is a <b>snapshot</b>: Arjun is missing, and the <code>foreach</code> only reads the finished list.</li>
+      </ol>
+      <div class="tbl"><table>
+        <thead><tr><th>Deferred (only describes)</th><th>Immediate (runs now)</th></tr></thead>
+        <tbody><tr><td>Where, Select, OrderBy, GroupBy, Skip, Take, Distinct</td><td>ToList, ToArray, ToDictionary, Count, Sum, Max, First, Single, Any</td></tr></tbody>
+      </table></div>
+      <div class="note fix"><span class="tag">Trap</span><p><b>Multiple enumeration:</b> each enumeration runs the query again. <code>rich.Count()</code> then <code>foreach (var e in rich)</code> runs it twice: extra CPU in memory, <b>two SQL calls</b> with EF Core. If you read the results more than once, call <code>ToList()</code> once and reuse the list.</p></div>
+
+      <h3>IEnumerable vs IQueryable</h3>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>IEnumerable&lt;T&gt;</code></th><th><code>IQueryable&lt;T&gt;</code></th></tr></thead>
+        <tbody>
+          <tr><td>Used for</td><td>In-memory data (List, array)</td><td>A database through EF Core</td></tr>
+          <tr><td>Where receives</td><td><code>Func&lt;T, bool&gt;</code>: compiled code</td><td><code>Expression&lt;Func&lt;T, bool&gt;&gt;</code>: an expression tree (code as data)</td></tr>
+          <tr><td>Filter runs</td><td>In your app, in C#</td><td>In SQL Server (EF Core translates the tree to SQL)</td></tr>
+          <tr><td>Method called</td><td><code>Enumerable.Where</code></td><td><code>Queryable.Where</code></td></tr>
+        </tbody>
+      </table></div>
+      <div class="note key"><span class="tag">Why</span><p>A <code>Func</code> is compiled IL: EF Core can only call it, not look inside, so it can't know it means <code>City == "Pune"</code>. An expression tree describes the lambda as data (property City, operator ==, constant "Pune"), so EF Core can walk it and write <code>WHERE City = 'Pune'</code>.</p></div>
+
+      <h3>The most common EF Core performance bug</h3>
+<pre class="cs"><span class="c">// ✗ BAD: ToList() loads the WHOLE table, then filters in C#</span>
+<span class="k">var</span> bad = db.Employees.ToList().Where(e =&gt; e.City == <span class="s">"Pune"</span>);
+<span class="c">// SQL: SELECT * FROM Employees</span>
+
+<span class="c">// ✗ BAD: AsEnumerable() switches to in-memory, same result</span>
+<span class="k">var</span> bad2 = db.Employees.AsEnumerable().Where(e =&gt; e.City == <span class="s">"Pune"</span>).ToList();
+
+<span class="c">// ✓ GOOD: filter on IQueryable, ToList last</span>
+<span class="k">var</span> good = db.Employees.Where(e =&gt; e.City == <span class="s">"Pune"</span>).ToList();
+<span class="c">// SQL: SELECT ... FROM Employees WHERE City = 'Pune'</span>
+
+<span class="c">// ✗ Hidden in a repository: the declared return type decides which Where is called</span>
+<span class="k">public</span> <span class="t">IEnumerable</span>&lt;<span class="t">Employee</span>&gt; GetAll() =&gt; db.Employees;
+repo.GetAll().Where(e =&gt; e.City == <span class="s">"Pune"</span>);   <span class="c">// Enumerable.Where → SELECT * + filter in C#</span></pre>
+      <div class="note key"><span class="tag">Rule</span><p>Keep building on <code>IQueryable</code>, and call <code>ToList()</code> / <code>ToListAsync()</code> at the end. Everything after <code>ToList()</code> or <code>AsEnumerable()</code> runs in memory. A repository should return <code>IQueryable</code> or, better, apply the filter itself.</p></div>
+
+      <h3>Enterprise example: the search API on EF Core</h3>
+<pre class="cs"><span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">PagedResult</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; SearchAsync(
+    <span class="k">string</span>? city, <span class="k">decimal</span>? minSalary, <span class="k">int</span> page, <span class="k">int</span> pageSize)
+{
+    <span class="t">IQueryable</span>&lt;<span class="t">Employee</span>&gt; query = db.Employees.AsNoTracking();   <span class="c">// nothing has run yet</span>
+
+    <span class="k">if</span> (!<span class="k">string</span>.IsNullOrEmpty(city)) query = query.Where(e =&gt; e.City == city);
+    <span class="k">if</span> (minSalary.HasValue)           query = query.Where(e =&gt; e.Salary &gt;= minSalary.Value);
+
+    <span class="k">var</span> total = <span class="k">await</span> query.CountAsync();                         <span class="c">// SQL call 1</span>
+
+    <span class="k">var</span> items = <span class="k">await</span> query
+        .OrderByDescending(e =&gt; e.Salary)
+        .Skip((page - <span class="s">1</span>) * pageSize)
+        .Take(pageSize)
+        .Select(e =&gt; <span class="k">new</span> <span class="t">EmployeeDto</span>(e.Name, e.Role, e.Salary))
+        .ToListAsync();                                           <span class="c">// SQL call 2</span>
+
+    <span class="k">return new</span> <span class="t">PagedResult</span>&lt;<span class="t">EmployeeDto</span>&gt;(items, total);
+}</pre>
+<pre class="cs"><span class="c">-- SearchAsync("Pune", 60000, 2, 10) sends roughly:</span>
+SELECT e.Name, e.Role, e.Salary
+FROM Employees e
+WHERE e.City = 'Pune' AND e.Salary &gt;= 60000
+ORDER BY e.Salary DESC
+OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY</pre>
+      <ul>
+        <li>Thanks to deferred execution, the <code>if</code> filters build up one query; only the filters given end up in the WHERE clause.</li>
+        <li><code>Select</code> to a DTO fetches only 3 columns, not <code>*</code>; only one page of rows leaves the database.</li>
+        <li>Capstone: the same pattern lists a user's documents with paging, filtered to the documents they are allowed to see.</li>
+      </ul>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What is deferred execution?</summary><div class="a"><p>"The query runs when it is enumerated, not when it is defined. So it sees the latest data, and enumerating it twice runs it twice. ToList, Count, First and similar methods force immediate execution and give a snapshot."</p></div></details>
+        <details><summary>IEnumerable vs IQueryable?</summary><div class="a"><p>"IEnumerable filters in memory with Func delegates. IQueryable holds an expression tree that the provider, like EF Core, translates to SQL, so the filter runs in the database. I keep the query IQueryable and call ToList last."</p></div></details>
+        <details><summary>Why can EF Core translate an Expression but not a Func?</summary><div class="a"><p>"A Func is compiled IL that EF can only execute. An expression tree describes the code as data, so the provider can read it and generate SQL."</p></div></details>
+        <details><summary>What is wrong with db.Employees.ToList().Where(...)?</summary><div class="a"><p>"ToList runs SELECT * and loads the whole table into memory; the Where then filters in C#. Put Where before ToList so the database filters."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>In the first example, add <code>.ToList()</code> at the end of the Where line. What is the full output?</li>
+        <li><code>var q = db.Employees.Where(e =&gt; e.Salary &gt; 50000);</code> then <code>q.Count()</code> and <code>q.ToList()</code>. How many SQL calls?</li>
+        <li>Which loads the whole table? a) <code>db.Employees.Where(e =&gt; e.City == "Pune").ToList()</code> b) <code>db.Employees.AsEnumerable().Where(e =&gt; e.City == "Pune").ToList()</code></li>
+        <li>Why can't EF Core translate a <code>Func&lt;Employee, bool&gt;</code> to SQL, but it can translate an <code>Expression&lt;Func&lt;Employee, bool&gt;&gt;</code>?</li>
+        <li>Code review: find 2 problems in <code>public IEnumerable&lt;Employee&gt; GetEmployees() =&gt; db.Employees.ToList();</code> followed by <code>var devs = repo.GetEmployees().Where(e =&gt; e.Role == "Developer"); devs.Count(); foreach (var d in devs) ...</code></li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 4B: deferred execution and IEnumerable vs IQueryable</b>.</p>
+      <p>Next: <b>Topic 5: async/await</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
