@@ -1545,6 +1545,10 @@ Result: Kiran</pre>
       <div class="note fix"><span class="tag">Trap</span><p><b>Multiple enumeration:</b> each enumeration runs the query again. <code>rich.Count()</code> then <code>foreach (var e in rich)</code> runs it twice: extra CPU in memory, <b>two SQL calls</b> with EF Core. If you read the results more than once, call <code>ToList()</code> once and reuse the list.</p></div>
 
       <h3>IEnumerable vs IQueryable</h3>
+      <div class="note key"><span class="tag">Definitions</span><ul>
+        <li><b><code>IEnumerable&lt;T&gt;</code></b> (namespace <code>System.Collections.Generic</code>): an interface for a sequence of items you can loop over <b>one by one</b> with <code>foreach</code>. It has one method, <code>GetEnumerator()</code>. <code>List&lt;T&gt;</code>, arrays, <code>Dictionary</code> and <code>HashSet</code> all implement it. LINQ on it (<code>Enumerable.Where</code>, ...) runs <b>in memory, in C#</b>.</li>
+        <li><b><code>IQueryable&lt;T&gt;</code></b> (namespace <code>System.Linq</code>): an interface that <b>inherits from IEnumerable&lt;T&gt;</b> and represents a query against a <b>data source</b> (like a database). Besides the items, it holds an <code>Expression</code> (the query as an expression tree) and a <code>Provider</code> (for example EF Core) that translates that tree to SQL and runs it <b>in the database</b>. <code>DbSet&lt;Employee&gt;</code> implements it.</li>
+      </ul></div>
       <div class="tbl"><table>
         <thead><tr><th></th><th><code>IEnumerable&lt;T&gt;</code></th><th><code>IQueryable&lt;T&gt;</code></th></tr></thead>
         <tbody>
