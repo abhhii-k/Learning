@@ -493,6 +493,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#events"><span>03D</span>Multicast · Events · Callbacks</a></li>
       <li><a href="#linq"><span>04A</span>LINQ Basics</a></li>
       <li><a href="#deferred"><span>04B</span>Deferred &amp; IQueryable</a></li>
+      <li><a href="#async"><span>05</span>async/await</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -563,8 +564,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
           <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>5</td><td>async/await and Task</td><td><span class="status wait">Next</span></td></tr>
-          <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>5</td><td>async/await and Task</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status wait">Next</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>8</td><td>EF Core basics (DbContext, migrations, relationships, tracking)</td><td><span class="status todo">To do</span></td></tr>
         </tbody>
@@ -1626,10 +1627,160 @@ OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY</pre>
       </ol></div>
     </section>
 
+    <section class="ch lesson" id="async">
+      <div class="ch-head"><span class="ch-no">05</span><h2>async/await and Task</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">Most work in a web API is <b>waiting on I/O</b> (database, HTTP, files). <code>async</code>/<code>await</code> frees the thread during that wait, so the same server handles <b>many more requests</b>. It improves scalability, not the speed of one request.</p>
+
+      <h3>Why: sync blocks a thread</h3>
+<pre class="cs"><span class="c">// ✗ Sync: the thread is BLOCKED for the whole DB call</span>
+<span class="k">public</span> <span class="t">Employee</span> GetEmployee(<span class="k">int</span> id) =&gt; db.Employees.First(e =&gt; e.Id == id);
+
+<span class="c">// ✓ Async: while SQL Server works, the thread goes back to the pool</span>
+<span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">Employee</span>&gt; GetEmployeeAsync(<span class="k">int</span> id)
+    =&gt; <span class="k">await</span> db.Employees.FirstAsync(e =&gt; e.Id == id);</pre>
+      <p>ASP.NET Core has a limited <b>thread pool</b>. If every request blocks a thread while waiting, under load all threads are stuck and new requests queue or time out: <b>thread pool starvation</b>.</p>
+
+      <h3>The syntax</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Token</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>async</code></td><td>Allows <code>await</code> inside; the compiler rewrites the method into a <b>state machine</b>. It does <b>not</b> create a new thread.</td></tr>
+          <tr><td><code>Task&lt;T&gt;</code></td><td>A promise of a <code>T</code> later. The caller gets the Task immediately.</td></tr>
+          <tr><td><code>Task</code></td><td>Async method that returns nothing (async version of <code>void</code>).</td></tr>
+          <tr><td><code>await</code></td><td>If the task is not finished: pause here, free the thread, continue from this line when it completes.</td></tr>
+          <tr><td><code>...Async</code></td><td>Naming convention for methods that return a Task.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Execution flow at await</h3>
+<pre class="cs"><span class="t">Console</span>.WriteLine(<span class="s">"1. Start"</span>);
+<span class="t">Task</span>&lt;<span class="k">string</span>&gt; t = GetNameAsync();
+<span class="t">Console</span>.WriteLine(<span class="s">"3. Back in caller"</span>);
+<span class="k">string</span> name = <span class="k">await</span> t;
+<span class="t">Console</span>.WriteLine(<span class="s">$"5. Got {name}"</span>);
+
+<span class="k">async</span> <span class="t">Task</span>&lt;<span class="k">string</span>&gt; GetNameAsync()
+{
+    <span class="t">Console</span>.WriteLine(<span class="s">"2. Inside, before await"</span>);
+    <span class="k">await</span> <span class="t">Task</span>.Delay(<span class="s">1000</span>);              <span class="c">// simulates a DB/HTTP call</span>
+    <span class="t">Console</span>.WriteLine(<span class="s">"4. After await"</span>);
+    <span class="k">return</span> <span class="s">"Asha"</span>;
+}
+<span class="c">// Output: 1, 2, 3, 4, 5</span></pre>
+      <ol class="steps">
+        <li>The method runs <b>synchronously</b> until the first <code>await</code> of an unfinished task (2 prints).</li>
+        <li>At that <code>await</code> it returns an <b>unfinished Task</b> to the caller. No thread waits.</li>
+        <li>The caller continues (3), then <code>await t</code> frees its thread too.</li>
+        <li>When the delay completes, <b>any</b> free pool thread resumes the method after the await (4) and completes the Task with "Asha".</li>
+        <li>That resumes the caller (5).</li>
+      </ol>
+
+      <h3>await vs Wait() / Result</h3>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>await task</code></th><th><code>task.Wait()</code> / <code>task.Result</code></th></tr></thead>
+        <tbody>
+          <tr><td>Thread</td><td><b>Released</b> to serve other requests</td><td><b>Blocked</b> until the task finishes</td></tr>
+          <tr><td>Where</td><td>Only inside an <code>async</code> method</td><td>Anywhere (that's why it's misused)</td></tr>
+          <tr><td>Exceptions</td><td>The real exception</td><td>Wrapped in <code>AggregateException</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Async all the way (up the call chain)</h3>
+<pre class="cs">Controller action        <span class="k">async</span> Task   <span class="c">// top: ASP.NET Core awaits it (not Main)</span>
+  └ CommonService.FetchAsync    <span class="k">async</span>
+      └ EmployeeService.GetAsync  <span class="k">async</span>
+          └ Repository.GetAsync   <span class="k">async</span>   <span class="c">// the real I/O: FirstOrDefaultAsync</span>
+  └ TaxCalculator.Calculate    <span class="c">not async: pure logic, no I/O</span></pre>
+      <ul>
+        <li>A method that awaits must be <code>async</code>, so async spreads <b>up</b> to the entry point: the controller action in a Web API, <code>async Task Main</code> (or top-level <code>await</code>) in a console app.</li>
+        <li>Only the chain that leads to I/O becomes async. Pure logic stays normal.</li>
+        <li>Async <b>only in the repository</b> gives no benefit: a sync caller must use <code>.Result</code>, which holds the request thread during the whole DB wait (plus starvation/deadlock risk). <code>await</code> there is CS4032; assigning the Task to <code>Employee</code> is CS0029.</li>
+        <li>A one-line pass-through can return the Task without <code>async</code>: <code>public Task&lt;Employee?&gt; GetAsync(int id) =&gt; _repo.GetAsync(id);</code> (keep async/await when there is try/catch or using).</li>
+      </ul>
+
+      <h3>Sequential vs parallel</h3>
+<pre class="cs"><span class="c">// Sequential: 2 s + 3 s ≈ 5 s</span>
+<span class="k">var</span> emp   = <span class="k">await</span> GetEmployeeAsync(id);
+<span class="k">var</span> leave = <span class="k">await</span> GetLeaveBalanceAsync(id);
+
+<span class="c">// Concurrent: start both, await both ≈ 3 s</span>
+<span class="k">var</span> empTask   = GetEmployeeAsync(id);
+<span class="k">var</span> leaveTask = GetLeaveBalanceAsync(id);
+<span class="k">await</span> <span class="t">Task</span>.WhenAll(empTask, leaveTask);
+<span class="k">var</span> emp2 = empTask.Result;   <span class="c">// safe: already completed</span></pre>
+      <div class="note fix"><span class="tag">Watch out</span><p>Only for <b>independent</b> calls, and not on the same EF Core <code>DbContext</code>: it is not thread-safe and throws <code>InvalidOperationException</code> ("A second operation was started on this context").</p></div>
+
+      <h3>The traps interviewers ask about</h3>
+      <ol class="plain">
+        <li><b><code>.Result</code> / <code>.Wait()</code></b> (sync over async): blocks a thread → thread pool starvation in ASP.NET Core, <b>deadlock</b> in UI or old ASP.NET apps. Use await.</li>
+        <li><b><code>async void</code></b>: the caller can't await it (no Task, can't know when it finishes), and its exceptions can't be caught by the caller and can <b>crash the process</b>. Only for UI event handlers like <code>button_Click</code>; otherwise <code>async Task</code>.</li>
+        <li><b>Missing <code>await</code></b> (warning CS4014): fire and forget. The exception is stored in the Task and lost; your <code>try/catch</code> never runs, and a console app may exit before the work finishes.</li>
+        <li><b>Exceptions surface at <code>await</code></b>: wrap the <code>await</code> in try/catch like normal code.</li>
+        <li><b>I/O-bound vs CPU-bound</b>: see below.</li>
+      </ol>
+
+      <h3>I/O-bound vs CPU-bound</h3>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>I/O-bound</th><th>CPU-bound</th></tr></thead>
+        <tbody>
+          <tr><td>Examples</td><td>DB query, HTTP call, file, Azure OpenAI</td><td>Payroll over 1M rows, image resize, hashing</td></tr>
+          <tr><td>Who works</td><td>DB / network / disk; your CPU waits</td><td>Your CPU</td></tr>
+          <tr><td>Thread used while slow?</td><td>No</td><td>Yes, always</td></tr>
+          <tr><td>Use</td><td>The real async API: <code>ToListAsync</code>, <code>GetAsync</code></td><td>Call normally; <code>await Task.Run(...)</code> only in UI apps</td></tr>
+        </tbody>
+      </table></div>
+      <p><code>Task.Run</code> moves CPU work to another thread. In WPF/WinForms that keeps the UI responsive; in ASP.NET Core it just swaps one pool thread for another, so it gives no benefit.</p>
+
+      <h3>CancellationToken</h3>
+<pre class="cs">[<span class="t">HttpGet</span>]
+<span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">List</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; Get(<span class="t">CancellationToken</span> ct)   <span class="c">// ASP.NET Core fills it</span>
+    =&gt; <span class="k">await</span> db.Employees
+        .Select(e =&gt; <span class="k">new</span> <span class="t">EmployeeDto</span>(e.Name, e.Role, e.Salary))
+        .ToListAsync(ct);   <span class="c">// SQL is cancelled if the request is aborted</span></pre>
+      <p>Pass <code>ct</code> down to every async call: EF Core, HttpClient, Azure SDKs.</p>
+
+      <h3>Enterprise example: employee profile API</h3>
+<pre class="cs">[<span class="t">HttpGet</span>(<span class="s">"{id}/profile"</span>)]
+<span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">ActionResult</span>&lt;<span class="t">ProfileDto</span>&gt;&gt; GetProfile(<span class="k">int</span> id, <span class="t">CancellationToken</span> ct)
+{
+    <span class="k">var</span> emp = <span class="k">await</span> db.Employees.AsNoTracking()
+                     .FirstOrDefaultAsync(e =&gt; e.Id == id, ct);        <span class="c">// 1. DB</span>
+    <span class="k">if</span> (emp <span class="k">is null</span>) <span class="k">return</span> NotFound();
+
+    <span class="k">var</span> leaveTask = leaveClient.GetBalanceAsync(id, ct);            <span class="c">// 2. HTTP to HR system</span>
+    <span class="k">var</span> photoTask = blobService.GetPhotoUrlAsync(id, ct);           <span class="c">//    Azure Blob</span>
+    <span class="k">await</span> <span class="t">Task</span>.WhenAll(leaveTask, photoTask);
+
+    <span class="k">return new</span> <span class="t">ProfileDto</span>(emp.Name, emp.Role, leaveTask.Result, photoTask.Result);
+}</pre>
+      <ul>
+        <li>No thread is blocked during the DB call or the two HTTP calls; the two independent calls run concurrently.</li>
+        <li><code>ct</code> cancels the SQL and HTTP work if the user leaves. The <code>DbContext</code> is used once, so it's safe.</li>
+        <li>Capstone: calling Azure OpenAI is the same pattern (<code>await chatClient.GetResponseAsync(..., ct)</code>); streaming uses <code>await foreach</code> over <code>IAsyncEnumerable</code> (Month 3).</li>
+      </ul>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>Why use async in a Web API?</summary><div class="a"><p>"To free threads while waiting on I/O, so the server handles more requests. It improves scalability, not the speed of a single request."</p></div></details>
+        <details><summary>Does async create a new thread?</summary><div class="a"><p>"No. async enables await and builds a state machine. The method runs synchronously until the first incomplete await, then frees the thread; any pool thread continues it later."</p></div></details>
+        <details><summary>await vs .Result / .Wait()?</summary><div class="a"><p>"await waits asynchronously and frees the thread. Wait and Result block the thread, which causes thread pool starvation in ASP.NET Core and deadlocks in UI or old ASP.NET apps. Go async all the way."</p></div></details>
+        <details><summary>Why avoid async void?</summary><div class="a"><p>"The caller can't await it or catch its exceptions, which can crash the process. Use it only for UI event handlers; otherwise return Task."</p></div></details>
+        <details><summary>When would you use Task.Run?</summary><div class="a"><p>"For CPU-bound work in a UI app, to keep the UI thread free. Not for I/O, and not in ASP.NET Core, where it just moves work to another pool thread."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Does <code>async</code> make a method run on a new thread? Explain in one line.</li>
+        <li>Output order: <code>WriteLine("A"); var t = WorkAsync(); WriteLine("C"); await t; WriteLine("E");</code> where WorkAsync prints B, awaits <code>Task.Delay(500)</code>, then prints D.</li>
+        <li>GetEmployeeAsync takes 2 s and GetLeaveAsync 3 s, independent. Time for a) awaiting one after the other, b) <code>Task.WhenAll</code>?</li>
+        <li>Why is <code>async void</code> dangerous, and where is it allowed?</li>
+        <li>A colleague writes <code>var list = db.Employees.ToListAsync().Result;</code> in a controller. What's wrong, and what's the fix?</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 5: async/await</b>.</p>
+      <p>Next: <b>Topic 6: Dependency Injection and lifetimes (ASP.NET Core)</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
