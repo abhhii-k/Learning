@@ -494,6 +494,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#linq"><span>04A</span>LINQ Basics</a></li>
       <li><a href="#deferred"><span>04B</span>Deferred &amp; IQueryable</a></li>
       <li><a href="#async"><span>05</span>async/await</a></li>
+      <li><a href="#asyncdeep"><span>05B</span>Async Internals</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -564,7 +565,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
           <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>5</td><td>async/await and Task</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>5</td><td>async/await and Task (5A) · internals, deadlocks, ConfigureAwait, ValueTask, IAsyncEnumerable (5B)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status wait">Next</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>8</td><td>EF Core basics (DbContext, migrations, relationships, tracking)</td><td><span class="status todo">To do</span></td></tr>
@@ -1777,10 +1778,168 @@ OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY</pre>
       </ol></div>
     </section>
 
+    <section class="ch lesson" id="asyncdeep">
+      <div class="ch-head"><span class="ch-no">05B</span><h2>Async Internals, Deadlocks, ConfigureAwait, ValueTask, IAsyncEnumerable</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">The senior-level async questions, all from a <b>Web API</b> point of view: what the compiler builds, why <code>.Result</code> deadlocks in old ASP.NET but not in ASP.NET Core, when <code>ConfigureAwait(false)</code> matters, and how to stream data.</p>
+
+      <h3>The state machine</h3>
+<pre class="cs"><span class="k">public async</span> <span class="t">Task</span>&lt;<span class="k">decimal</span>&gt; GetSalaryAsync(<span class="k">int</span> id)
+{
+    <span class="k">var</span> emp = <span class="k">await</span> repo.GetAsync(id);
+    <span class="k">return</span> emp.Salary;
+}
+
+<span class="c">// The compiler generates roughly (simplified):</span>
+<span class="k">struct</span> <span class="t">GetSalaryStateMachine</span> : <span class="t">IAsyncStateMachine</span>
+{
+    <span class="k">public int</span> state;                                <span class="c">// which await we stopped at (-1 = start)</span>
+    <span class="k">public</span> <span class="t">AsyncTaskMethodBuilder</span>&lt;<span class="k">decimal</span>&gt; builder;  <span class="c">// creates and completes the Task</span>
+    <span class="k">public int</span> id;                                   <span class="c">// parameters and locals become fields</span>
+    <span class="t">TaskAwaiter</span>&lt;<span class="t">Employee</span>&gt; awaiter;
+
+    <span class="k">public void</span> MoveNext()
+    {
+        <span class="k">if</span> (state == -<span class="s">1</span>)
+        {
+            awaiter = repo.GetAsync(id).GetAwaiter();
+            <span class="k">if</span> (!awaiter.IsCompleted)
+            {
+                state = <span class="s">0</span>;
+                builder.AwaitUnsafeOnCompleted(<span class="k">ref</span> awaiter, <span class="k">ref this</span>);  <span class="c">// call MoveNext again when done</span>
+                <span class="k">return</span>;                                                <span class="c">// frees the thread</span>
+            }
+        }
+        <span class="k">var</span> emp = awaiter.GetResult();    <span class="c">// result, or rethrows the stored exception</span>
+        builder.SetResult(emp.Salary);    <span class="c">// completes Task&lt;decimal&gt;</span>
+    }
+}</pre>
+      <ol class="steps">
+        <li>Locals and parameters become <b>fields</b>: the stack frame is gone when the method returns at <code>await</code>, so the values must survive the pause.</li>
+        <li><code>state</code> remembers <b>which await</b> the method stopped at.</li>
+        <li>At an unfinished await, <code>MoveNext</code> is registered as the <b>continuation</b> and the method returns; that frees the thread.</li>
+        <li>When the I/O completes, <code>MoveNext</code> runs again, jumps to the saved state and continues.</li>
+        <li><code>GetResult()</code> returns the value or rethrows the exception: that's why exceptions appear at <code>await</code>. An already-completed task doesn't pause at all.</li>
+      </ol>
+
+      <h3>SynchronizationContext and the .Result deadlock</h3>
+      <p><b>SynchronizationContext</b> decides where the code after <code>await</code> continues. By default, <code>await</code> captures it.</p>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>Old ASP.NET Web API (.NET Framework)</th><th>ASP.NET Core Web API</th></tr></thead>
+        <tbody>
+          <tr><td>SynchronizationContext</td><td>Yes: the request context, one thread at a time</td><td><b>No</b></td></tr>
+          <tr><td>Code after await runs</td><td>Back in the same request context</td><td>On any free pool thread</td></tr>
+          <tr><td><code>.Result</code> on async code</td><td class="no">Deadlock (request hangs)</td><td>No deadlock, but blocks a thread → starvation</td></tr>
+        </tbody>
+      </table></div>
+<pre class="cs"><span class="c">// Old ASP.NET Web API 2</span>
+<span class="k">public</span> <span class="t">IHttpActionResult</span> Get(<span class="k">int</span> id)
+{
+    <span class="k">var</span> emp = _repo.GetAsync(id).Result;   <span class="c">// ✗ blocks the request thread</span>
+    <span class="k">return</span> Ok(emp);
+}</pre>
+      <ol class="steps">
+        <li>The request thread blocks on <code>.Result</code> <b>while holding the request context</b>.</li>
+        <li>The DB answers; the rest of <code>GetAsync</code> needs <b>that same context</b> to run.</li>
+        <li>The context is held by the blocked thread, which waits for the continuation; the continuation waits for the context. <b>Deadlock.</b></li>
+      </ol>
+
+      <h3>ConfigureAwait(false)</h3>
+      <p>"Don't resume on the captured context; continue on any pool thread."</p>
+      <ul>
+        <li><b>ASP.NET Core controllers, services, repositories:</b> not needed. There is no context, so it changes nothing.</li>
+        <li><b>Shared class libraries / NuGet packages</b> that an old .NET Framework app may also call: use it, so a caller's <code>.Result</code> can't deadlock on your code.</li>
+      </ul>
+<pre class="cs"><span class="c">// Shared library: Company.Common.Http</span>
+<span class="k">public async</span> <span class="t">Task</span>&lt;<span class="k">string</span>&gt; GetTokenAsync()
+{
+    <span class="k">var</span> response = <span class="k">await</span> _http.GetAsync(<span class="s">"/token"</span>).ConfigureAwait(<span class="k">false</span>);
+    <span class="k">return await</span> response.Content.ReadAsStringAsync().ConfigureAwait(<span class="k">false</span>);
+}</pre>
+
+      <h3>ValueTask vs Task</h3>
+<pre class="cs"><span class="k">public async</span> <span class="t">ValueTask</span>&lt;<span class="t">Employee</span>&gt; GetAsync(<span class="k">int</span> id)
+{
+    <span class="k">if</span> (_cache.TryGetValue(id, <span class="k">out var</span> emp))
+        <span class="k">return</span> emp;                             <span class="c">// fast path: no Task allocated</span>
+
+    emp = <span class="k">await</span> db.Employees.FindAsync(id);     <span class="c">// slow path: real async</span>
+    _cache[id] = emp!;
+    <span class="k">return</span> emp!;
+}</pre>
+      <ul>
+        <li><code>Task</code> is a class (heap allocation per call); <code>ValueTask&lt;T&gt;</code> is a <b>struct</b> that holds the value directly when it's already available.</li>
+        <li>Use it only on hot paths that usually complete synchronously (cache hits). Default to <code>Task</code>.</li>
+      </ul>
+      <div class="note fix"><span class="tag">ValueTask rules</span><ol class="plain">
+        <li><b>Await it only once.</b> Don't await it twice or store it to await later.</li>
+        <li><b>Don't call <code>.Result</code></b> before it has completed.</li>
+        <li>Need more (await twice, <code>Task.WhenAll</code>)? Convert with <code>.AsTask()</code>.</li>
+      </ol></div>
+
+      <h3>IAsyncEnumerable and await foreach</h3>
+<pre class="cs"><span class="c">// Producer: yields items one by one, awaiting between them</span>
+<span class="k">public async</span> <span class="t">IAsyncEnumerable</span>&lt;<span class="t">Employee</span>&gt; GetAllAsync(
+    [<span class="t">EnumeratorCancellation</span>] <span class="t">CancellationToken</span> ct = <span class="k">default</span>)
+{
+    <span class="k">for</span> (<span class="k">int</span> page = <span class="s">1</span>; ; page++)
+    {
+        <span class="k">var</span> batch = <span class="k">await</span> hrApi.GetPageAsync(page, ct);
+        <span class="k">if</span> (batch.Count == <span class="s">0</span>) <span class="k">yield break</span>;
+        <span class="k">foreach</span> (<span class="k">var</span> e <span class="k">in</span> batch)
+            <span class="k">yield return</span> e;
+    }
+}
+
+<span class="c">// Consumer</span>
+<span class="k">await foreach</span> (<span class="k">var</span> emp <span class="k">in</span> service.GetAllAsync(ct))
+    <span class="t">Console</span>.WriteLine(emp.Name);</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>Task&lt;List&lt;T&gt;&gt;</code></th><th><code>IAsyncEnumerable&lt;T&gt;</code></th></tr></thead>
+        <tbody>
+          <tr><td>First item available</td><td>After <b>all</b> items load</td><td>As soon as the first arrives</td></tr>
+          <tr><td>Memory</td><td>All items at once (risk: OutOfMemoryException)</td><td>One item / one page at a time</td></tr>
+          <tr><td>Consume with</td><td><code>await</code></td><td><code>await foreach</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Enterprise example: streaming CSV export</h3>
+<pre class="cs">[<span class="t">HttpGet</span>(<span class="s">"export"</span>)]
+<span class="k">public async</span> <span class="t">Task</span> Export(<span class="t">CancellationToken</span> ct)
+{
+    Response.ContentType = <span class="s">"text/csv"</span>;
+    <span class="k">await</span> Response.WriteAsync(<span class="s">"Name,Role,Salary\n"</span>, ct);
+
+    <span class="k">await foreach</span> (<span class="k">var</span> e <span class="k">in</span> db.Employees.AsNoTracking().AsAsyncEnumerable().WithCancellation(ct))
+        <span class="k">await</span> Response.WriteAsync(<span class="s">$"{e.Name},{e.Role},{e.Salary}\n"</span>, ct);
+}</pre>
+      <ul>
+        <li>Millions of rows: the download starts immediately and server memory stays flat.</li>
+        <li>If the user cancels, <code>ct</code> stops the SQL read.</li>
+        <li>Capstone: Azure OpenAI streaming is the same pattern: <code>await foreach (var u in chatClient.GetStreamingResponseAsync(question, cancellationToken: ct))</code> writes each token to the Angular chat as it arrives.</li>
+      </ul>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>How does async/await work internally?</summary><div class="a"><p>"The compiler turns the method into a state machine. Locals become fields, each await is a state, and the rest of the method is registered as a continuation that runs when the awaited task completes."</p></div></details>
+        <details><summary>Why does .Result deadlock in old ASP.NET but not ASP.NET Core?</summary><div class="a"><p>"Old ASP.NET has a request SynchronizationContext. The blocked thread holds it while the continuation needs it, so they wait on each other. ASP.NET Core has no SynchronizationContext, so the continuation runs on any pool thread. It still blocks a thread, so it's still wrong."</p></div></details>
+        <details><summary>When do you use ConfigureAwait(false)?</summary><div class="a"><p>"In shared libraries, so they can't deadlock callers that have a SynchronizationContext. In ASP.NET Core app code it makes no difference."</p></div></details>
+        <details><summary>ValueTask vs Task?</summary><div class="a"><p>"ValueTask is a struct that avoids a Task allocation when the result is usually synchronous, like a cache hit. It must be awaited only once, so Task is the default."</p></div></details>
+        <details><summary>When would you use IAsyncEnumerable?</summary><div class="a"><p>"To stream large or paged results item by item with await foreach, so memory stays small and the client gets data immediately: exports, paged external APIs, LLM token streaming."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>In the compiled state machine, why do local variables become fields?</li>
+        <li>Explain in 3 steps why <code>_repo.GetAsync(id).Result</code> deadlocks in an old ASP.NET Web API controller but not in ASP.NET Core.</li>
+        <li>In an ASP.NET Core controller, does <code>.ConfigureAwait(false)</code> change anything? Where would you use it?</li>
+        <li>Name 2 rules for <code>ValueTask</code>.</li>
+        <li>Export 500,000 employees from a paged HR API without loading them all: <code>Task&lt;List&lt;Employee&gt;&gt;</code> or <code>IAsyncEnumerable&lt;Employee&gt;</code>? Why?</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 6: Dependency Injection and lifetimes (ASP.NET Core)</b>.</p>
+      <p>Next: <b>Multithreading</b> (Thread vs Task, Parallel, lock, SemaphoreSlim, Interlocked, ConcurrentDictionary), then <b>Topic 6: Dependency Injection and lifetimes (ASP.NET Core)</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
