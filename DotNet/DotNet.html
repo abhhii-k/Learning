@@ -495,6 +495,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#deferred"><span>04B</span>Deferred &amp; IQueryable</a></li>
       <li><a href="#async"><span>05</span>async/await</a></li>
       <li><a href="#asyncdeep"><span>05B</span>Async Internals</a></li>
+      <li><a href="#threads"><span>05C</span>Multithreading</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -565,7 +566,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
           <tr><td>2</td><td>Value vs reference types, stack vs heap, GC basics</td><td><span class="status done">Done</span></td></tr>
           <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>5</td><td>async/await and Task (5A) · internals, deadlocks, ConfigureAwait, ValueTask, IAsyncEnumerable (5B)</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>5</td><td>async/await and Task (5A) · internals, deadlocks, ConfigureAwait, ValueTask, IAsyncEnumerable (5B) · multithreading (5C)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status wait">Next</span></td></tr>
           <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
           <tr><td>8</td><td>EF Core basics (DbContext, migrations, relationships, tracking)</td><td><span class="status todo">To do</span></td></tr>
@@ -1936,10 +1937,152 @@ OFFSET 10 ROWS FETCH NEXT 10 ROWS ONLY</pre>
       </ol></div>
     </section>
 
+    <section class="ch lesson" id="threads">
+      <div class="ch-head"><span class="ch-no">05C</span><h2>Multithreading</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">Async is about <b>waiting</b> without holding a thread. Multithreading is about <b>many threads running at once</b>, and keeping <b>shared data</b> safe when they do.</p>
+<pre class="cs">Thread pool (worker threads .NET manages)
+   ├─ Task           = a unit of work that runs on pool threads (05)
+   ├─ async/await    = frees a pool thread while WAITING on I/O (05, 05B)
+   └─ Multithreading = several threads WORKING at the same time
+                        → shared data needs lock / Interlocked / SemaphoreSlim / ConcurrentDictionary</pre>
+
+      <h3>Where a Web API is already multithreaded</h3>
+      <p>Every request runs on its own pool thread, so 100 users means up to 100 threads running your code <b>at the same time</b>. Per-request objects (Scoped/Transient) are safe. The danger is <b>shared data</b>: a <b>Singleton</b> service, a <code>static</code> field or an in-memory cache.</p>
+
+      <h3>Thread vs Task</h3>
+<pre class="cs"><span class="k">var</span> t = <span class="k">new</span> <span class="t">Thread</span>(() =&gt; DoWork());   <span class="c">// new OS thread: ~1 MB stack, expensive</span>
+t.Start();
+
+<span class="k">await</span> <span class="t">Task</span>.Run(() =&gt; DoWork());       <span class="c">// reused thread-pool thread: cheap</span></pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>Thread</code></th><th><code>Task</code></th></tr></thead>
+        <tbody>
+          <tr><td>What it is</td><td>A real OS thread</td><td>A unit of work scheduled on the thread pool</td></tr>
+          <tr><td>Cost</td><td>High (created/destroyed each time)</td><td>Low (reuses pool threads)</td></tr>
+          <tr><td>Result / await</td><td>No</td><td>Yes (<code>Task&lt;T&gt;</code>, <code>await</code>)</td></tr>
+          <tr><td>Exceptions</td><td>Unhandled → process crash</td><td>Stored in the Task, rethrown at <code>await</code></td></tr>
+          <tr><td>Use</td><td>Almost never</td><td>Always</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Race condition</h3>
+<pre class="cs"><span class="k">public class</span> <span class="t">RequestCounter</span>          <span class="c">// registered as Singleton</span>
+{
+    <span class="k">private int</span> _count;
+    <span class="k">public void</span> Hit() =&gt; _count++;   <span class="c">// ✗ read, add 1, write: 3 steps, not atomic</span>
+}</pre>
+<pre class="cs">Thread A: read 5
+Thread B: read 5
+Thread A: write 6
+Thread B: write 6     ← one hit lost (should be 7)</pre>
+      <p>No exception, just <b>silently wrong data</b>: 1,000 concurrent requests may count 970.</p>
+
+      <h3>The fixes</h3>
+<pre class="cs"><span class="c">// 1. Interlocked: one number, one atomic CPU operation (fastest)</span>
+<span class="k">public void</span> Hit() =&gt; <span class="t">Interlocked</span>.Increment(<span class="k">ref</span> _count);
+
+<span class="c">// 2. lock: several lines that must run together, one thread at a time</span>
+<span class="k">private readonly object</span> _sync = <span class="k">new</span>();
+<span class="k">public void</span> AddEmployee(<span class="k">decimal</span> salary)
+{
+    <span class="k">lock</span> (_sync)
+    {
+        _totalPayroll += salary;
+        _employeeCount++;
+    }
+}
+
+<span class="c">// 3. SemaphoreSlim: async-friendly lock (await allowed inside)</span>
+<span class="k">private readonly</span> <span class="t">SemaphoreSlim</span> _gate = <span class="k">new</span>(<span class="s">1</span>, <span class="s">1</span>);
+<span class="k">public async</span> <span class="t">Task</span>&lt;<span class="k">string</span>&gt; GetTokenAsync()
+{
+    <span class="k">await</span> _gate.WaitAsync();             <span class="c">// waits without blocking a thread</span>
+    <span class="k">try</span>
+    {
+        <span class="k">if</span> (_token <span class="k">is null</span> || _token.IsExpired)
+            _token = <span class="k">await</span> _authClient.GetTokenAsync();
+        <span class="k">return</span> _token.Value;
+    }
+    <span class="k">finally</span> { _gate.Release(); }       <span class="c">// always release</span>
+}
+
+<span class="c">// 4. ConcurrentDictionary: thread-safe shared cache</span>
+<span class="k">private readonly</span> <span class="t">ConcurrentDictionary</span>&lt;<span class="k">int</span>, <span class="t">Employee</span>&gt; _cache = <span class="k">new</span>();
+<span class="k">var</span> emp = _cache.GetOrAdd(id, key =&gt; LoadEmployee(key));
+_cache.AddOrUpdate(id, newEmp, (key, old) =&gt; newEmp);
+_cache.TryRemove(id, <span class="k">out</span> _);</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>Tool</th><th>Use when</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td><code>Interlocked</code></td><td>One counter / one variable</td><td>Increment, Decrement, Add, Exchange, CompareExchange</td></tr>
+          <tr><td><code>lock</code> (Monitor)</td><td>A short synchronous block</td><td>Lock a <code>private readonly object</code>, never <code>this</code> or a string. <b>No <code>await</code> inside: CS1996</b></td></tr>
+          <tr><td><code>SemaphoreSlim</code></td><td>Async critical section, or limit to N at once</td><td><code>new(1,1)</code> = async lock; <code>new(5,5)</code> = max 5 parallel calls (rate limits)</td></tr>
+          <tr><td><code>Mutex</code></td><td>Lock across <b>processes</b></td><td>Rare in Web API; lock is in-process only</td></tr>
+          <tr><td><code>ConcurrentDictionary</code></td><td>Shared cache / lookup</td><td>A plain <code>Dictionary</code> can corrupt or throw under concurrent writes. <code>GetOrAdd</code>'s factory may run more than once</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Parallel: doing many things at once yourself</h3>
+<pre class="cs"><span class="c">// CPU-bound: use all cores (blocks the caller until done)</span>
+<span class="t">Parallel</span>.ForEach(employees, e =&gt; e.Tax = <span class="t">TaxCalculator</span>.Calculate(e));
+
+<span class="c">// I/O-bound: an API call per item, 5 at a time (.NET 6+)</span>
+<span class="k">await</span> <span class="t">Parallel</span>.ForEachAsync(employees,
+    <span class="k">new</span> <span class="t">ParallelOptions</span> { MaxDegreeOfParallelism = <span class="s">5</span>, CancellationToken = ct },
+    <span class="k">async</span> (e, token) =&gt; <span class="k">await</span> hrApi.SyncAsync(e, token));</pre>
+      <div class="note fix"><span class="tag">Watch out</span><p>Never <code>Parallel.ForEach(items, async x =&gt; ...)</code>: the async lambda becomes <code>async void</code>, so the loop doesn't wait and exceptions are lost. Use <code>Parallel.ForEachAsync</code>. In a normal request you rarely need Parallel; it belongs in background jobs (imports, syncs, reports).</p></div>
+
+      <h3>Enterprise example: bulk sync of employees to the HR system</h3>
+<pre class="cs"><span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">SyncResult</span>&gt; SyncAllAsync(<span class="t">List</span>&lt;<span class="t">Employee</span>&gt; employees, <span class="t">CancellationToken</span> ct)
+{
+    <span class="k">int</span> success = <span class="s">0</span>;
+    <span class="k">var</span> errors = <span class="k">new</span> <span class="t">ConcurrentBag</span>&lt;<span class="k">string</span>&gt;();
+
+    <span class="k">await</span> <span class="t">Parallel</span>.ForEachAsync(employees,
+        <span class="k">new</span> <span class="t">ParallelOptions</span> { MaxDegreeOfParallelism = <span class="s">5</span>, CancellationToken = ct },
+        <span class="k">async</span> (emp, token) =&gt;
+        {
+            <span class="k">try</span>
+            {
+                <span class="k">await</span> _hrClient.UpsertAsync(emp, token);   <span class="c">// I/O, max 5 at once</span>
+                <span class="t">Interlocked</span>.Increment(<span class="k">ref</span> success);        <span class="c">// shared counter</span>
+            }
+            <span class="k">catch</span> (<span class="t">HttpRequestException</span> ex)
+            {
+                errors.Add(<span class="s">$"{emp.Id}: {ex.Message}"</span>);     <span class="c">// thread-safe collection</span>
+            }
+        });
+
+    <span class="k">return new</span> <span class="t">SyncResult</span>(success, errors.ToList());
+}</pre>
+      <ul>
+        <li><code>MaxDegreeOfParallelism = 5</code>: 10,000 employees in about 1/5 of the time, without flooding the HR API.</li>
+        <li><code>success++</code> would lose counts and a <code>List&lt;string&gt;</code> could corrupt; <code>Interlocked</code> and <code>ConcurrentBag</code> are safe.</li>
+        <li>Capstone: indexing PDF chunks into Azure AI Search or generating embeddings uses this pattern with a limit, to stay under Azure OpenAI rate limits.</li>
+      </ul>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>Thread vs Task?</summary><div class="a"><p>"A Thread is an expensive OS thread. A Task is a unit of work scheduled on the thread pool, with a result, exceptions and await. I always use Task."</p></div></details>
+        <details><summary>What is a race condition, and where does it happen in a Web API?</summary><div class="a"><p>"Several threads read and write shared data at once, so updates are lost. In a Web API it happens in singletons, static fields and in-memory caches, because concurrent requests share them."</p></div></details>
+        <details><summary>lock vs SemaphoreSlim?</summary><div class="a"><p>"lock is for short synchronous blocks and you can't await inside it. SemaphoreSlim with WaitAsync is the async-friendly version, and it can also limit concurrency to N."</p></div></details>
+        <details><summary>lock vs Mutex?</summary><div class="a"><p>"lock works within one process. Mutex is an OS-level lock that works across processes, and it's slower."</p></div></details>
+        <details><summary>Parallel.ForEach vs Parallel.ForEachAsync?</summary><div class="a"><p>"Parallel.ForEach is for CPU-bound work. Parallel.ForEachAsync is for I/O-bound async work with a MaxDegreeOfParallelism limit. Passing an async lambda to Parallel.ForEach creates async void."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Why is <code>_count++</code> in a Singleton service a problem, but fine in a Scoped service?</li>
+        <li>You need <code>await _db.SaveChangesAsync()</code> inside a critical section. Can you use <code>lock</code>? What do you use instead?</li>
+        <li>Pick a tool for each: a) count total API calls, b) update <code>_total</code> and <code>_count</code> together, c) allow at most 3 parallel calls to Azure OpenAI.</li>
+        <li>A Singleton has <code>private Dictionary&lt;string, Employee&gt; _cache</code> and requests add to it. What can go wrong, and what's the fix?</li>
+        <li>Why is <code>Parallel.ForEach(items, async x =&gt; await CallApiAsync(x))</code> a bug? What should you use?</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Multithreading</b> (Thread vs Task, Parallel, lock, SemaphoreSlim, Interlocked, ConcurrentDictionary), then <b>Topic 6: Dependency Injection and lifetimes (ASP.NET Core)</b>.</p>
+      <p>Next: <b>Topic 6: Dependency Injection and lifetimes (ASP.NET Core)</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
