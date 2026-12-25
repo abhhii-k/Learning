@@ -498,6 +498,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#asyncdeep"><span>05B</span>Async Internals</a></li>
       <li><a href="#threads"><span>05C</span>Multithreading</a></li>
       <li><a href="#di"><span>06</span>DI &amp; Lifetimes</a></li>
+      <li><a href="#strings"><span>06B</span>Strings</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -2200,6 +2201,98 @@ app.Run();</pre>
         <li>A Singleton <code>CacheService</code> takes <code>AppDbContext</code> in its constructor. What happens in Development, and how do you fix it?</li>
         <li><code>AddScoped&lt;INotifier, EmailNotifier&gt;()</code> then <code>AddScoped&lt;INotifier, SmsNotifier&gt;()</code>. What do you get from a) <code>INotifier</code>, b) <code>IEnumerable&lt;INotifier&gt;</code>?</li>
         <li>Why must a Singleton service be thread-safe?</li>
+      </ol></div>
+    </section>
+
+
+    <section class="ch lesson" id="strings">
+      <div class="ch-head"><span class="ch-no">06B</span><h2>Strings: Immutability, Interning, String vs StringBuilder</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">A <code>string</code> object can never change. Every "change" creates a new string. That one rule explains interning and why <code>StringBuilder</code> exists.</p>
+
+      <h3>1. Immutability</h3>
+      <p><code>Replace</code>, <code>ToUpper</code>, <code>Trim</code> and <code>+=</code> all <b>return a new string</b> and leave the original untouched.</p>
+<pre class="cs">string name = "Ravi";
+name.Replace("R", "K");          // ❌ result thrown away
+Console.WriteLine(name);         // Ravi
+
+name = name.Replace("R", "K");   // ✅ assign the NEW string back
+Console.WriteLine(name);         // Kavi</pre>
+<pre class="out">string s = "Hi";      s ──► "Hi"
+s += " Ravi";         s ──► "Hi Ravi"     ("Hi" is unchanged; GC collects it later)</pre>
+      <p><b>The object never changes, only where the variable points.</b> <code>name = name + "K"</code> works because the assignment points the variable at a new object.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Why immutable?</th><th>Benefit</th></tr></thead>
+        <tbody>
+          <tr><td>Thread safety</td><td>Many threads read the same string without locks</td></tr>
+          <tr><td>Dictionary keys</td><td>A key's hash code can never change</td></tr>
+          <tr><td>Interning</td><td>Identical text can be shared safely</td></tr>
+          <tr><td>Security</td><td>A validated path or connection string can't change afterwards</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note key"><span class="tag">Note</span><p><code>string</code> is a reference type that behaves like a value type: <code>==</code> compares <b>content</b> because <code>string</code> overloads it.</p></div>
+
+      <h3>2. Interning</h3>
+      <p>The CLR keeps an <b>intern pool</b>: each string <b>literal</b> is stored once and every identical literal points to it.</p>
+<pre class="cs">string a = "hello";
+string b = "hel" + "lo";          // joined at compile time → same literal
+string part = "hel";
+string c = part + "lo";           // built at RUNTIME → new object, not interned
+
+Console.WriteLine(a == c);                                 // True   (same content)
+Console.WriteLine(ReferenceEquals(a, b));                  // True   (same pooled object)
+Console.WriteLine(ReferenceEquals(a, c));                  // False  (different objects)
+Console.WriteLine(ReferenceEquals(a, string.Intern(c)));   // True</pre>
+<pre class="out">Intern pool:  "hello" ◄── a, b
+Heap:         "hello" ◄── c        (same text, separate object)</pre>
+      <ul>
+        <li>Literals and compile-time constants are interned automatically.</li>
+        <li>Runtime strings (concatenation, request data, JSON, DB values) are <b>not</b>.</li>
+        <li><code>string.Intern(s)</code> adds or returns the pooled copy; <code>string.IsInterned(s)</code> only checks.</li>
+      </ul>
+      <div class="note fix"><span class="tag">Important</span><p>Interned strings are <b>never garbage collected</b>. Never intern request data in a Web API: memory grows forever. Use <code>string.Intern</code> only for a small, fixed set of values repeated millions of times.</p></div>
+
+      <h3>3. String vs StringBuilder</h3>
+      <p>Because strings are immutable, <code>+=</code> in a loop creates a new string each time and copies all the text built so far.</p>
+<pre class="cs">// ❌ string: a new string per row, each copying everything before it
+string csv = "Id,Name,Salary\n";
+foreach (var e in employees)
+    csv += $"{e.Id},{e.Name},{e.Salary}\n";
+
+// ✅ StringBuilder: one growing buffer, appended in place
+var sb = new StringBuilder("Id,Name,Salary\n");
+foreach (var e in employees)
+    sb.Append(e.Id).Append(',').Append(e.Name).Append(',').Append(e.Salary).Append('\n');
+
+return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", "employees.csv");</pre>
+<pre class="out">string +=        "A" → "AB" → "ABC" → "ABCD"     (copies 1+2+3+4... chars → O(n²))
+StringBuilder    [A B C D _ _ _ _]               (one buffer, grows when full → O(n))</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>string</code></th><th><code>StringBuilder</code></th></tr></thead>
+        <tbody>
+          <tr><td>Mutable?</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Namespace</td><td><code>System</code></td><td><code>System.Text</code></td></tr>
+          <tr><td>Best for</td><td>Fixed text, a few joins</td><td>Loops, many appends</td></tr>
+          <tr><td>Thread-safe?</td><td>Yes</td><td><b>No</b></td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Don't</b> use StringBuilder for <code>first + " " + last</code> (compiled to one <code>string.Concat</code>), for <code>$"Hello {name}"</code> (optimized since .NET 6), or to join a list (use <code>string.Join</code>). Rule: loop or unknown number of appends → StringBuilder. If you know the rough size, pass a capacity.</p>
+
+      <div class="note fix"><span class="tag">Common mistakes</span><p>Calling <code>s.Trim()</code> without assigning the result · StringBuilder for 2–3 joins · sharing one StringBuilder across threads · comparing with <code>ReferenceEquals</code> · <code>a.ToLower() == b.ToLower()</code> instead of <code>string.Equals(a, b, StringComparison.OrdinalIgnoreCase)</code>.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>Why are strings immutable in .NET?</summary><div class="a"><p>"Thread safety, safe dictionary keys, interning and security. Every change returns a new string; immutability applies to the object, not the variable."</p></div></details>
+        <details><summary>What is string interning?</summary><div class="a"><p>"The CLR stores one copy of each literal and reuses it. Runtime strings aren't interned unless you call string.Intern. I compare strings with == or string.Equals, never by reference."</p></div></details>
+        <details><summary>Should you intern request data to save memory?</summary><div class="a"><p>"No. Interned strings are never garbage collected, so interning user input leaks memory. I'd only intern a small, known set of repeated values."</p></div></details>
+        <details><summary>String vs StringBuilder?</summary><div class="a"><p>"+= in a loop copies all the text each time, O(n²). StringBuilder appends into one buffer, O(n). I use it for loops like CSV or report building, and plain concatenation, interpolation or string.Join for small cases."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li><code>string s = "  admin  "; s.Trim(); s.ToUpper();</code> What does <code>$"[{s}]"</code> print, and why?</li>
+        <li><code>x = "Payroll"</code>, <code>y = "Pay" + "roll"</code>, <code>z = new string("Payroll".ToCharArray())</code>. Predict <code>x == z</code>, <code>ReferenceEquals(x, y)</code>, <code>ReferenceEquals(x, z)</code>.</li>
+        <li>If strings are immutable, how does <code>name = name + "K";</code> work? What actually changes?</li>
+        <li>An endpoint builds an HTML email for 5,000 employees with <code>+=</code> in a <code>foreach</code>. What's the problem and the fix?</li>
+        <li>Should you call <code>string.Intern()</code> on every employee name from the request? Why?</li>
       </ol></div>
     </section>
 
