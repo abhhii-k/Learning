@@ -496,6 +496,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#async"><span>05</span>async/await</a></li>
       <li><a href="#asyncdeep"><span>05B</span>Async Internals</a></li>
       <li><a href="#threads"><span>05C</span>Multithreading</a></li>
+      <li><a href="#di"><span>06</span>DI &amp; Lifetimes</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -567,8 +568,8 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
           <tr><td>3</td><td>Generics, collections (3A) · delegates (3B) · lambdas (3C) · multicast, events, callbacks (3D)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>4</td><td>LINQ basics (4A) · deferred execution, IEnumerable vs IQueryable (4B)</td><td><span class="status done">Done</span></td></tr>
           <tr><td>5</td><td>async/await and Task (5A) · internals, deadlocks, ConfigureAwait, ValueTask, IAsyncEnumerable (5B) · multithreading (5C)</td><td><span class="status done">Done</span></td></tr>
-          <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status wait">Next</span></td></tr>
-          <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status todo">To do</span></td></tr>
+          <tr><td>6</td><td>Dependency Injection and lifetimes</td><td><span class="status done">Done</span></td></tr>
+          <tr><td>7</td><td>Middleware pipeline and Program.cs</td><td><span class="status wait">Next</span></td></tr>
           <tr><td>8</td><td>EF Core basics (DbContext, migrations, relationships, tracking)</td><td><span class="status todo">To do</span></td></tr>
         </tbody>
       </table></div>
@@ -2079,10 +2080,132 @@ _cache.TryRemove(id, <span class="k">out</span> _);</pre>
       </ol></div>
     </section>
 
+    <section class="ch lesson" id="di">
+      <div class="ch-head"><span class="ch-no">06</span><h2>Dependency Injection &amp; Lifetimes (ASP.NET Core)</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">The <i>idea</i> of DI is in the OOPs guide. This chapter is how <b>ASP.NET Core</b> does it: you <b>register</b> services in <code>Program.cs</code>, and the built-in container <b>creates</b>, <b>injects</b> and <b>disposes</b> them.</p>
+
+      <h3>Register and inject</h3>
+<pre class="cs"><span class="c">// Program.cs</span>
+builder.Services.AddDbContext&lt;<span class="t">AppDbContext</span>&gt;(o =&gt; o.UseSqlServer(connStr));   <span class="c">// Scoped</span>
+builder.Services.AddScoped&lt;<span class="t">IEmployeeRepository</span>, <span class="t">EmployeeRepository</span>&gt;();
+builder.Services.AddScoped&lt;<span class="t">IEmployeeService</span>, <span class="t">EmployeeService</span>&gt;();
+
+<span class="c">// Controller: asks for what it needs, never calls new</span>
+<span class="k">public class</span> <span class="t">EmployeesController</span> : <span class="t">ControllerBase</span>
+{
+    <span class="k">private readonly</span> <span class="t">IEmployeeService</span> _service;
+    <span class="k">public</span> EmployeesController(<span class="t">IEmployeeService</span> service) =&gt; _service = service;
+}</pre>
+      <ol class="steps">
+        <li>A request needs <code>EmployeesController</code>; its constructor wants <code>IEmployeeService</code>.</li>
+        <li>The container maps <code>IEmployeeService</code> → <code>EmployeeService</code>, which wants <code>IEmployeeRepository</code> → <code>EmployeeRepository</code>, which wants <code>AppDbContext</code>.</li>
+        <li>It builds the chain bottom-up (DbContext → Repository → Service → Controller) and runs the action.</li>
+        <li>When the request ends, it disposes the Scoped objects (the DbContext connection is released).</li>
+      </ol>
+
+      <h3>The 3 lifetimes</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Lifetime</th><th>Instances</th><th>Use for</th></tr></thead>
+        <tbody>
+          <tr><td><code>AddTransient</code></td><td>New every time it's injected</td><td>Light, stateless helpers (mapper, validator)</td></tr>
+          <tr><td><code>AddScoped</code></td><td>One per HTTP request</td><td><code>DbContext</code>, repositories, business services</td></tr>
+          <tr><td><code>AddSingleton</code></td><td>One for the app, created on first request</td><td>Caches, config, token providers. <b>Must be thread-safe</b> (05C)</td></tr>
+        </tbody>
+      </table></div>
+<pre class="cs"><span class="c">// Controller and service both inject the same type, within ONE request:</span>
+<span class="c">// Transient → 2 instances · Scoped → 1 (new one next request) · Singleton → 1 forever</span>
+Request 1:  Controller ─┐ Scoped: A        Request 2:  Controller ─┐ Scoped: B
+            Service ────┘ Singleton: S                 Service ────┘ Singleton: S</pre>
+      <div class="note key"><span class="tag">Why DbContext is Scoped</span><p>1) It is <b>not thread-safe</b>: shared across concurrent requests it throws <code>InvalidOperationException</code> ("A second operation was started on this context"). 2) Its <b>change tracker</b> keeps every loaded entity: as a Singleton that means stale data and growing memory. Scoped gives each request a fresh context, shared by the repository and service, so one <code>SaveChanges</code> saves everything, and it is disposed at the end.</p></div>
+
+      <h3>Captive dependency</h3>
+      <p><b>Rule:</b> a service must not depend on one with a <b>shorter</b> lifetime.</p>
+<pre class="cs">builder.Services.AddSingleton&lt;<span class="t">IReportCache</span>, <span class="t">ReportCache</span>&gt;();
+
+<span class="k">public class</span> <span class="t">ReportCache</span> : <span class="t">IReportCache</span>
+{
+    <span class="k">public</span> ReportCache(<span class="t">AppDbContext</span> db) { ... }   <span class="c">// ✗ Singleton captures one DbContext forever</span>
+}
+<span class="c">// Development (scope validation), when the service is built:</span>
+<span class="c">// InvalidOperationException: Cannot consume scoped service 'AppDbContext' from singleton 'IReportCache'.</span></pre>
+<pre class="cs"><span class="c">// ✓ Fix: create a scope you control</span>
+<span class="k">public class</span> <span class="t">ReportCache</span>(<span class="t">IServiceScopeFactory</span> scopeFactory) : <span class="t">IReportCache</span>
+{
+    <span class="k">public async</span> <span class="t">Task</span> RefreshAsync(<span class="t">CancellationToken</span> ct)
+    {
+        <span class="k">using var</span> scope = scopeFactory.CreateScope();
+        <span class="k">var</span> db = scope.ServiceProvider.GetRequiredService&lt;<span class="t">AppDbContext</span>&gt;();
+        <span class="c">// ... query ...</span>
+    }   <span class="c">// scope (and DbContext) disposed here, when the using block ends</span>
+}</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>Depends on →</th><th>Transient</th><th>Scoped</th><th>Singleton</th></tr></thead>
+        <tbody>
+          <tr><td><b>Transient</b></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+          <tr><td><b>Scoped</b></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+          <tr><td><b>Singleton</b></td><td>⚠ Transient lives forever too</td><td class="no">✗ captive</td><td class="ok">✓</td></tr>
+        </tbody>
+      </table></div>
+      <p>The same fix applies in a <code>BackgroundService</code> (hosted services are Singletons).</p>
+
+      <h3>Other registrations</h3>
+<pre class="cs"><span class="c">// HttpClient: pooled handlers (new HttpClient() per request exhausts sockets)</span>
+builder.Services.AddHttpClient&lt;<span class="t">IHrClient</span>, <span class="t">HrClient</span>&gt;(c =&gt; c.BaseAddress = <span class="k">new</span> <span class="t">Uri</span>(<span class="s">"https://hr.company.com/"</span>));
+
+<span class="c">// Options pattern: typed config from appsettings.json</span>
+builder.Services.Configure&lt;<span class="t">HrApiOptions</span>&gt;(builder.Configuration.GetSection(<span class="s">"HrApi"</span>));
+<span class="k">public class</span> <span class="t">HrClient</span>(<span class="t">HttpClient</span> http, <span class="t">IOptions</span>&lt;<span class="t">HrApiOptions</span>&gt; options) { ... }
+
+<span class="c">// Multiple implementations of one interface</span>
+builder.Services.AddScoped&lt;<span class="t">INotifier</span>, <span class="t">EmailNotifier</span>&gt;();
+builder.Services.AddScoped&lt;<span class="t">INotifier</span>, <span class="t">SmsNotifier</span>&gt;();
+<span class="c">// inject INotifier              → SmsNotifier (last registered wins)</span>
+<span class="c">// inject IEnumerable&lt;INotifier&gt; → both</span></pre>
+
+      <h3>Enterprise example: Program.cs for the Employee API</h3>
+<pre class="cs"><span class="k">var</span> builder = <span class="t">WebApplication</span>.CreateBuilder(args);
+
+builder.Services.AddControllers();
+builder.Services.AddDbContext&lt;<span class="t">AppDbContext</span>&gt;(o =&gt;
+    o.UseSqlServer(builder.Configuration.GetConnectionString(<span class="s">"Default"</span>)));   <span class="c">// Scoped</span>
+builder.Services.AddScoped&lt;<span class="t">IEmployeeRepository</span>, <span class="t">EmployeeRepository</span>&gt;();
+builder.Services.AddScoped&lt;<span class="t">IEmployeeService</span>, <span class="t">EmployeeService</span>&gt;();
+builder.Services.AddTransient&lt;<span class="t">IEmployeeMapper</span>, <span class="t">EmployeeMapper</span>&gt;();          <span class="c">// stateless</span>
+builder.Services.AddSingleton&lt;<span class="t">ITokenProvider</span>, <span class="t">TokenProvider</span>&gt;();           <span class="c">// SemaphoreSlim inside</span>
+builder.Services.Configure&lt;<span class="t">HrApiOptions</span>&gt;(builder.Configuration.GetSection(<span class="s">"HrApi"</span>));
+builder.Services.AddHttpClient&lt;<span class="t">IHrClient</span>, <span class="t">HrClient</span>&gt;();
+builder.Services.AddHostedService&lt;<span class="t">NightlyHrSyncService</span>&gt;();                <span class="c">// uses IServiceScopeFactory</span>
+
+<span class="k">var</span> app = builder.Build();
+app.MapControllers();
+app.Run();</pre>
+      <ul>
+        <li><code>TokenProvider</code> is shared by all requests, so it protects its cached token with <code>SemaphoreSlim</code> (05C).</li>
+        <li><code>NightlyHrSyncService</code> creates a scope per run for its DbContext and syncs with <code>Parallel.ForEachAsync</code>.</li>
+        <li>Capstone: <code>IChatClient</code>, the AI Search client and the embedding generator are Singletons (thread-safe, expensive to create); the chat history repository is Scoped.</li>
+      </ul>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>Transient vs Scoped vs Singleton?</summary><div class="a"><p>"Transient creates a new instance every time, Scoped one per request, Singleton one for the app's lifetime. DbContext is Scoped because it isn't thread-safe and tracks changes per request."</p></div></details>
+        <details><summary>What is a captive dependency?</summary><div class="a"><p>"A longer-lived service holding a shorter-lived one, like a Singleton holding a DbContext, so the DbContext lives forever and is shared across threads. ASP.NET Core detects it in Development. I fix it with IServiceScopeFactory and a scope per operation."</p></div></details>
+        <details><summary>Why must a Singleton be thread-safe?</summary><div class="a"><p>"One instance serves all concurrent requests, so many threads use it at once. I keep it stateless, or protect its state with lock, SemaphoreSlim, Interlocked or ConcurrentDictionary."</p></div></details>
+        <details><summary>Why use AddHttpClient instead of new HttpClient()?</summary><div class="a"><p>"Creating HttpClient per request can exhaust sockets. IHttpClientFactory pools and recycles the handlers, and lets me configure base address and policies in one place."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Within one request, the controller and the service both inject <code>IEmployeeRepository</code>. How many instances for a) Transient, b) Scoped, c) Singleton?</li>
+        <li>Why is <code>AppDbContext</code> Scoped and not Singleton? Give 2 reasons.</li>
+        <li>A Singleton <code>CacheService</code> takes <code>AppDbContext</code> in its constructor. What happens in Development, and how do you fix it?</li>
+        <li><code>AddScoped&lt;INotifier, EmailNotifier&gt;()</code> then <code>AddScoped&lt;INotifier, SmsNotifier&gt;()</code>. What do you get from a) <code>INotifier</code>, b) <code>IEnumerable&lt;INotifier&gt;</code>?</li>
+        <li>Why must a Singleton service be thread-safe?</li>
+      </ol></div>
+    </section>
+
     <!-- NEXT -->
     <section class="ch" id="next">
       <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
-      <p>Next: <b>Topic 6: Dependency Injection and lifetimes (ASP.NET Core)</b>.</p>
+      <p>Next: <b>Topic 7: Middleware pipeline and Program.cs</b>.</p>
       <div class="road"><span>04 LINQ</span><span>05 async/await</span><span>06 DI</span><span>07 Middleware</span><span>08 EF Core</span></div>
     </section>
 
