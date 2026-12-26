@@ -2459,7 +2459,7 @@ foreach (var e in employees)
       <div class="tbl"><table>
         <thead><tr><th>Collection</th><th>Fast at</th><th>Slow at</th><th>Use for</th></tr></thead>
         <tbody>
-          <tr><td><code>T[]</code></td><td>index O(1)</td><td>fixed size, search O(n)</td><td>fixed-size data</td></tr>
+          <tr><td>Array <code>T[]</code></td><td>index O(1)</td><td>fixed size, search O(n)</td><td>fixed-size data</td></tr>
           <tr><td><code>List&lt;T&gt;</code></td><td>index O(1), Add at end O(1)*</td><td>Contains, middle Insert/Remove O(n)</td><td>the default list</td></tr>
           <tr><td><code>Dictionary&lt;K,V&gt;</code></td><td>lookup/add/remove by key O(1)</td><td>no order guarantee</td><td>key → value (employee by Id)</td></tr>
           <tr><td><code>HashSet&lt;T&gt;</code></td><td>Contains/Add O(1), unique</td><td>no index</td><td>keys only: "already processed?"</td></tr>
