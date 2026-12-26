@@ -500,6 +500,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#di"><span>06</span>DI &amp; Lifetimes</a></li>
       <li><a href="#strings"><span>07</span>Strings</a></li>
       <li><a href="#keywords"><span>07B</span>Keywords</a></li>
+      <li><a href="#collections"><span>07C</span>Collections</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -2420,6 +2421,127 @@ Console.WriteLine(emp.FullName);   // compiles; 💥 RuntimeBinderException when
         <li>Why can't you write <code>async Task&lt;bool&gt; TryGetAsync(int id, out Employee e)</code>? What would you use instead?</li>
         <li>const, readonly or static readonly: a) months in a year b) GST rate c) injected repository d) shared compiled email Regex.</li>
         <li><code>dynamic emp = new Employee(); Console.WriteLine(emp.FullName);</code> What happens, and when do you find out?</li>
+      </ol></div>
+    </section>
+
+
+    <section class="ch lesson" id="collections">
+      <div class="ch-head"><span class="ch-no">07C</span><h2>Collections, Big-O, Collection Interfaces &amp; yield return</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">Builds on 03A. Array → collections → <code>IEnumerable</code>: each step solves the previous one's problem.</p>
+
+      <h3>1. Array, then collections</h3>
+<pre class="cs">Employee[] employees = new Employee[3];       // size fixed forever
+employees[3] = asha;                           // 💥 IndexOutOfRangeException: can't grow</pre>
+      <p>Collections are ready-made classes in <code>System.Collections.Generic</code>, each for one job. List is only one of them.</p>
+
+      <h3>2. Big-O: how the work grows with the data</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Big-O</th><th>Meaning</th><th>1,000 → 1,000,000 items</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>O(1)</td><td>same steps at any size</td><td>1 → 1</td><td><code>array[i]</code>, <code>dict[key]</code></td></tr>
+          <tr><td>O(log n)</td><td>halves each step (sorted data)</td><td>~10 → ~20</td><td>binary search, SQL index</td></tr>
+          <tr><td>O(n)</td><td>one loop</td><td>1,000 → 1,000,000</td><td><code>List.Contains</code>, <code>FirstOrDefault</code></td></tr>
+          <tr><td>O(n²)</td><td>loop inside a loop</td><td>10⁶ → 10¹²</td><td><code>List.Contains</code> inside <code>foreach</code></td></tr>
+        </tbody>
+      </table></div>
+<pre class="cs">var e = byId[5001];                               // O(1): jump straight to it
+var r = employees.FirstOrDefault(x =&gt; x.Id == 5001); // O(n): checks one by one
+
+foreach (var e in employees)                      // ❌ O(n²): Contains loops inside a loop
+    if (!processedList.Contains(e.Id)) { ... }
+
+var processed = new HashSet&lt;int&gt;();               // ✅ O(n): HashSet.Contains/Add are O(1)
+foreach (var e in employees)
+    if (processed.Add(e.Id)) { ... }</pre>
+      <p>Rules: direct access → O(1); one loop → O(n); a loop inside a loop (including <code>Contains</code>/<code>Any</code>/<code>IndexOf</code> on a List inside a loop) → O(n²); ignore constants (two separate loops is still O(n)). O(1) per lookup × n lookups = O(n) total.</p>
+
+      <h3>3. Which collection?</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Collection</th><th>Fast at</th><th>Slow at</th><th>Use for</th></tr></thead>
+        <tbody>
+          <tr><td><code>T[]</code></td><td>index O(1)</td><td>fixed size, search O(n)</td><td>fixed-size data</td></tr>
+          <tr><td><code>List&lt;T&gt;</code></td><td>index O(1), Add at end O(1)*</td><td>Contains, middle Insert/Remove O(n)</td><td>the default list</td></tr>
+          <tr><td><code>Dictionary&lt;K,V&gt;</code></td><td>lookup/add/remove by key O(1)</td><td>no order guarantee</td><td>key → value (employee by Id)</td></tr>
+          <tr><td><code>HashSet&lt;T&gt;</code></td><td>Contains/Add O(1), unique</td><td>no index</td><td>keys only: "already processed?"</td></tr>
+          <tr><td><code>Queue&lt;T&gt;</code></td><td>Enqueue/Dequeue O(1), FIFO</td><td>no index</td><td>jobs in arrival order</td></tr>
+          <tr><td><code>Stack&lt;T&gt;</code></td><td>Push/Pop O(1), LIFO</td><td>no index</td><td>undo</td></tr>
+          <tr><td><code>LinkedList&lt;T&gt;</code></td><td>insert/remove at a known node O(1)</td><td>index and search O(n)</td><td>rare (LRU cache)</td></tr>
+          <tr><td><code>Hashtable</code> / <code>ArrayList</code></td><td>—</td><td>non-generic: object, boxing, casts</td><td>legacy: use <code>Dictionary</code> / <code>List</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>* List doubles its internal array when full, so Add is O(1) on average. <b>Only keys → HashSet; key and value → Dictionary.</b></p>
+
+      <h3>4. Why IEnumerable exists</h3>
+      <p>Collections <b>store</b> data. <code>IEnumerable&lt;T&gt;</code> is an <b>interface</b> that stores nothing: it only means "you can foreach over me", and every collection implements it.</p>
+<pre class="cs">Employee[] fromExcel          = ReadExcel();        // array
+List&lt;Employee&gt; fromDatabase   = _repo.GetAll();     // List
+HashSet&lt;Employee&gt; newJoiners  = GetNewJoiners();    // HashSet
+
+void SendPayslips(List&lt;Employee&gt; employees) { foreach (var e in employees) ... }
+SendPayslips(fromExcel);       // ❌ compile error: an array is not a List
+SendPayslips(newJoiners);      // ❌ compile error
+
+// ✅ ask only for the ability you use: "can be looped"
+void SendPayslips(IEnumerable&lt;Employee&gt; employees) { foreach (var e in employees) ... }
+SendPayslips(fromExcel); SendPayslips(fromDatabase); SendPayslips(newJoiners);   // all ✅
+SendPayslips(fromDatabase.Where(e =&gt; e.IsActive));                                // LINQ result ✅</pre>
+<pre class="cs">foreach (var e in employees) Console.WriteLine(e.Name);
+// compiler turns it into:
+using var it = employees.GetEnumerator();   // IEnumerable&lt;T&gt;: "give me a walker"
+while (it.MoveNext())                        // IEnumerator&lt;T&gt;: "is there a next item?"
+    Console.WriteLine(it.Current.Name);      // "give me that item"</pre>
+      <p>LINQ (<code>Where</code>, <code>Select</code>, <code>Sum</code>) is a set of extension methods on <code>IEnumerable&lt;T&gt;</code>, so it works on every collection. Some sequences aren't stored at all (an unrun LINQ query, <code>yield return</code>, rows read from a file): they can only be looped.</p>
+
+      <h3>5. The interface ladder</h3>
+<pre class="out">IEnumerable&lt;T&gt;          foreach only
+   │
+ICollection&lt;T&gt;          + Count, Add, Remove, Contains
+   │
+IList&lt;T&gt;                + index [i], Insert, RemoveAt
+
+IReadOnlyCollection&lt;T&gt;  foreach + Count          (no Add/Remove)
+   │
+IReadOnlyList&lt;T&gt;        + read-only index [i]
+
+IQueryable&lt;T&gt; : IEnumerable&lt;T&gt;   translated (EF Core → SQL), runs in the database</pre>
+<pre class="cs">public decimal TotalSalary(IEnumerable&lt;Employee&gt; employees)   // accept the smallest
+    =&gt; employees.Sum(e =&gt; e.Salary);
+
+public async Task&lt;IReadOnlyList&lt;EmployeeDto&gt;&gt; GetAllAsync()   // return read-only
+    =&gt; await _db.Employees.Select(e =&gt; new EmployeeDto(e.Id, e.Name)).ToListAsync();
+
+public record EmployeeDto(int Id, string Name);   // read-only list protects the list; a record protects the items</pre>
+      <div class="note fix"><span class="tag">Important</span><p>Don't return <code>IQueryable</code> from a service to a controller: the query runs later, outside your control (04B). Looping an <code>IEnumerable</code> twice can run the query or iterator twice: call <code>.ToList()</code> once if you need it more than once. <code>IReadOnlyList</code> protects the list, not the objects inside it.</p></div>
+
+      <h3>6. yield return</h3>
+      <p>Hands out one item at a time, only when the caller asks (deferred execution, like LINQ). Use it to stream large data; the async version is <code>IAsyncEnumerable&lt;T&gt;</code> (05B).</p>
+<pre class="cs">IEnumerable&lt;int&gt; Numbers()
+{
+    Console.WriteLine("A"); yield return 1;
+    Console.WriteLine("B"); yield return 2;
+    Console.WriteLine("C");
+}
+var nums = Numbers();          // nothing runs yet (deferred)
+Console.WriteLine("Start");
+foreach (var n in nums) { Console.WriteLine(n); break; }</pre>
+<pre class="out">Start
+A
+1        ← break: "B" and "C" never run</pre>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>Why do we need IEnumerable when we have List and arrays?</summary><div class="a"><p>"List, array and HashSet store data. IEnumerable is the interface they all share, meaning 'can be looped'. foreach and LINQ are built on it, and taking IEnumerable as a parameter lets one method accept any collection or a lazy query."</p></div></details>
+        <details><summary>What is Big-O?</summary><div class="a"><p>"It describes how work grows with input size. Index access and Dictionary/HashSet lookups are O(1), scanning a List is O(n), nested loops are O(n²). I avoid List.Contains inside loops and use a HashSet or Dictionary to bring it down to O(n)."</p></div></details>
+        <details><summary>Which collection interface do you accept and return?</summary><div class="a"><p>"I accept the smallest I need, usually IEnumerable, and return IReadOnlyList from services so callers can't change it. IQueryable stays inside the data layer."</p></div></details>
+        <details><summary>What does yield return do?</summary><div class="a"><p>"It builds a lazy iterator: each item is produced only when the caller asks for it, and nothing runs until the loop starts."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Check 50,000 incoming IDs against 50,000 existing IDs. Which collection for the existing IDs, and what's the Big-O of each approach?</li>
+        <li>Why is <code>Hashtable</code> not used in new code? What replaces it?</li>
+        <li>Why return <code>IReadOnlyList&lt;EmployeeDto&gt;</code> instead of <code>List&lt;EmployeeDto&gt;</code>?</li>
+        <li>Predict the output of the <code>Numbers()</code> example above with <code>break</code> after the first item.</li>
+        <li>Name two things <code>ICollection&lt;T&gt;</code> can do that <code>IEnumerable&lt;T&gt;</code> can't.</li>
       </ol></div>
     </section>
 
