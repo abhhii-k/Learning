@@ -499,6 +499,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#threads"><span>05C</span>Multithreading</a></li>
       <li><a href="#di"><span>06</span>DI &amp; Lifetimes</a></li>
       <li><a href="#strings"><span>06B</span>Strings</a></li>
+      <li><a href="#keywords"><span>06C</span>Keywords</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -2293,6 +2294,132 @@ StringBuilder    [A B C D _ _ _ _]               (one buffer, grows when full �
         <li>If strings are immutable, how does <code>name = name + "K";</code> work? What actually changes?</li>
         <li>An endpoint builds an HTML email for 5,000 employees with <code>+=</code> in a <code>foreach</code>. What's the problem and the fix?</li>
         <li>Should you call <code>string.Intern()</code> on every employee name from the request? Why?</li>
+      </ol></div>
+    </section>
+
+
+    <section class="ch lesson" id="keywords">
+      <div class="ch-head"><span class="ch-no">06C</span><h2>Keywords: ref / out / in / params, const vs readonly, var vs dynamic</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">How arguments are passed, which values are fixed and when, and who decides a variable's type.</p>
+
+      <h3>1. Pass by value (the default)</h3>
+      <p>The <b>parameter</b> is the variable in the method definition; the <b>argument</b> is the value you pass. By default the argument is <b>copied</b>: for a class, the copy is of the <b>reference</b>, so both point to the same object.</p>
+<pre class="cs">void Raise(decimal salary) { salary += 1000; }        // parameter = salary; changes the copy only
+void Rename(Employee e)    { e.Name = "Kavi"; }        // same object → caller sees it
+void Replace(Employee e)   { e = new Employee(); }     // only the local copy is replaced
+
+decimal s = 50000;  Raise(s);                          // argument = s → still 50000
+var emp = new Employee { Name = "Ravi" };
+Rename(emp);  Console.WriteLine(emp.Name);   // Kavi
+Replace(emp); Console.WriteLine(emp.Name);   // Kavi</pre>
+      <div class="note key"><span class="tag">Remember</span><p>Without <code>ref</code> you can change the <b>object</b>, but you can't <b>replace</b> the caller's variable.</p></div>
+
+      <h3>2. ref, out, in</h3>
+<pre class="cs">void Raise(ref decimal salary) { salary += 1000; }
+decimal s = 50000;          // must be assigned first
+Raise(ref s);               // ref at the call site too
+Console.WriteLine(s);       // 51000</pre>
+<pre class="cs">if (!int.TryParse(id, out int empId)) return BadRequest("Id must be a number");
+
+public bool TryFind(int id, out Employee? emp)
+{
+    emp = null;                          // must be assigned on EVERY path (CS0177)
+    if (id &gt; 0) emp = new Employee();
+    return emp is not null;
+}</pre>
+<pre class="cs">public struct SalarySlip { public decimal Basic, Hra, Pf; /* ...many more */ }
+
+decimal Total(SalarySlip slip)     =&gt; ...;   // copies the whole struct on every call
+decimal Total(ref SalarySlip slip) =&gt; ...;   // address only, but method can change it
+decimal Total(in SalarySlip slip)  =&gt; ...;   // address only AND read-only ✅</pre>
+<pre class="out">by value : caller ──copy──► method      (safe, slow for big structs)
+ref      : caller ◄──address── method   (fast, can change it)
+in       : caller ◄──address── method   (fast, can't change it)</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>Keyword</th><th>Caller must initialize?</th><th>Method must assign?</th><th>Method can change?</th></tr></thead>
+        <tbody>
+          <tr><td><code>ref</code></td><td>Yes</td><td>No</td><td>Yes</td></tr>
+          <tr><td><code>out</code></td><td>No</td><td>Yes, on every path</td><td>Yes</td></tr>
+          <tr><td><code>in</code></td><td>Yes</td><td>No</td><td>No</td></tr>
+        </tbody>
+      </table></div>
+      <p><code>in</code> = <code>ref</code> + read-only. It is not <code>const</code>: it's about how a parameter is passed. Use it only for large structs.</p>
+      <div class="note fix"><span class="tag">Important · async</span>
+<pre class="cs">// ❌ CS1988: async methods can't have ref / out / in
+public async Task&lt;bool&gt; TryGetAsync(int id, out Employee e) { ... }
+
+// ✅ return the data instead
+public async Task&lt;Employee?&gt; GetAsync(int id) { ... }                            // null = not found
+public async Task&lt;(bool Found, Employee? Employee)&gt; TryGetAsync(int id) { ... }  // tuple</pre>
+        <p>An async method becomes a state machine on the heap that outlives the first <code>await</code>; <code>ref</code>/<code>out</code>/<code>in</code> point to the caller's stack variable, which may be gone by then.</p></div>
+
+      <h3>3. params</h3>
+<pre class="cs">public void Notify(string message, params string[] emails) { ... }
+
+Notify("Payroll done");                               // zero is fine
+Notify("Payroll done", "a@co.com", "b@co.com");       // compiler builds the array
+Notify("Payroll done", emailArray);                   // existing array works too
+
+void NotifyList(string message, List&lt;string&gt; emails) { ... }
+NotifyList("Payroll done", new List&lt;string&gt; { "a@co.com" });   // caller must build it</pre>
+      <p>Inside the method both are just a collection; <code>params</code> only makes the <b>call</b> easier. Only one, and it must be last. Use it for values typed at the call site (<code>string.Format</code>); use <code>List&lt;T&gt;</code>/<code>IEnumerable&lt;T&gt;</code> for data that's already in a collection.</p>
+
+      <h3>4. const vs readonly vs static readonly</h3>
+<pre class="cs">public class PayrollSettings
+{
+    public const int MonthsInYear = 12;                                       // compile time, never changes
+    public static readonly Regex EmailRegex = new(@"^\S+@\S+$", RegexOptions.Compiled);   // one per class
+    private readonly IEmployeeRepository _repo;                               // one per object, set in ctor
+    public PayrollSettings(IEmployeeRepository repo) =&gt; _repo = repo;
+}
+
+private readonly List&lt;Employee&gt; _list = new();
+_list.Add(emp);      // ✅ the object can change
+_list = new();       // ❌ the reference can't</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>const</code></th><th><code>readonly</code></th><th><code>static readonly</code></th></tr></thead>
+        <tbody>
+          <tr><td>Value known</td><td>Compile time</td><td>Runtime</td><td>Runtime</td></tr>
+          <tr><td>Set where</td><td>Declaration</td><td>Declaration or constructor</td><td>Declaration or static constructor</td></tr>
+          <tr><td>Copies</td><td>One (implicitly static)</td><td>One per object</td><td>One per class</td></tr>
+          <tr><td>Types</td><td>Numbers, bool, char, string, null</td><td>Any</td><td>Any</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note fix"><span class="tag">const versioning trap</span><p>A <code>const</code> is copied into every assembly that uses it at compile time: change it in a shared library and other projects keep the old value until recompiled. Use <code>const</code> only for values that never change; values that may change (GST rate, URLs) go in <code>appsettings.json</code> via <code>IOptions</code>, or <code>static readonly</code>.</p></div>
+
+      <h3>5. var vs dynamic</h3>
+<pre class="cs">var total = 50000m;            // compiler decides: decimal
+total = "abc";                 // ❌ compile error
+
+dynamic emp = new Employee { Name = "Ravi" };
+Console.WriteLine(emp.FullName);   // compiles; 💥 RuntimeBinderException when it runs</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>var</code></th><th><code>dynamic</code></th></tr></thead>
+        <tbody>
+          <tr><td>Type decided</td><td>Compile time</td><td>Runtime</td></tr>
+          <tr><td>Errors found</td><td>While building</td><td>When the line runs</td></tr>
+          <tr><td>IntelliSense</td><td>Yes</td><td>No</td></tr>
+          <tr><td>Where allowed</td><td>Local variables (must initialize)</td><td>Fields, parameters, returns too</td></tr>
+        </tbody>
+      </table></div>
+      <p><code>var</code> is shorthand: compiled code is identical to writing the type, and it's required for anonymous types. In Web APIs prefer DTOs or <code>JsonElement</code>/<code>JsonNode</code> over <code>dynamic</code>.</p>
+
+      <div class="note fix"><span class="tag">Common mistakes</span><p>Thinking <code>ref</code> is needed to change an object's properties · forgetting <code>ref</code>/<code>out</code> at the call site · not assigning <code>out</code> on every path · <code>ref</code>/<code>out</code> in async methods · <code>const</code> for values that change · thinking a <code>readonly List</code> can't be modified · thinking <code>var</code> is dynamic typing.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>ref vs out?</summary><div class="a"><p>"ref needs the variable initialized and the method may change it; out needn't be initialized but the method must assign it on every path. out is for returning extra results, like TryParse."</p></div></details>
+        <details><summary>Why can't async methods have out parameters?</summary><div class="a"><p>"The method becomes a state machine that continues after await, but ref and out point to the caller's stack variable, which may no longer exist. I return Task of a nullable or a tuple instead."</p></div></details>
+        <details><summary>const vs readonly vs static readonly?</summary><div class="a"><p>"const is a compile-time constant copied into callers; readonly is set once per object at runtime, usually in the constructor; static readonly is one runtime value per class. readonly locks the reference, not the object."</p></div></details>
+        <details><summary>var vs dynamic?</summary><div class="a"><p>"var is compile-time type inference and fully strongly typed; dynamic skips compile-time checks, so mistakes become runtime RuntimeBinderExceptions. I use var daily and almost never dynamic."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li><code>Change(Employee e) { e.Name = "B"; e = new Employee { Name = "C" }; }</code> and <code>ChangeRef(ref Employee e) { e = new Employee { Name = "D" }; }</code>. Starting from Name "A", what prints after each call?</li>
+        <li><code>TryFind(int id, out Employee emp)</code> assigns <code>emp</code> only inside <code>if (id &gt; 0)</code>. Does it compile? Why?</li>
+        <li>Why can't you write <code>async Task&lt;bool&gt; TryGetAsync(int id, out Employee e)</code>? What would you use instead?</li>
+        <li>const, readonly or static readonly: a) months in a year b) GST rate c) injected repository d) shared compiled email Regex.</li>
+        <li><code>dynamic emp = new Employee(); Console.WriteLine(emp.FullName);</code> What happens, and when do you find out?</li>
       </ol></div>
     </section>
 
