@@ -2472,7 +2472,7 @@ foreach (var e in employees)
       <p>* List doubles its internal array when full, so Add is O(1) on average. <b>Only keys → HashSet; key and value → Dictionary.</b></p>
 
       <h3>4. Why IEnumerable exists</h3>
-      <p>Collections <b>store</b> data. <code>IEnumerable&lt;T&gt;</code> is an <b>interface</b> that stores nothing: it only means "you can foreach over me", and every collection implements it.</p>
+      <p>Collections store the data, and every collection (array, List, Dictionary, HashSet, ...) <b>implements</b> the <code>IEnumerable&lt;T&gt;</code> interface, which means "you can foreach over me". So a method can take <code>IEnumerable&lt;T&gt;</code> as its parameter and accept <b>any</b> collection directly.</p>
 <pre class="cs">Employee[] fromExcel          = ReadExcel();        // array
 List&lt;Employee&gt; fromDatabase   = _repo.GetAll();     // List
 HashSet&lt;Employee&gt; newJoiners  = GetNewJoiners();    // HashSet
