@@ -2432,7 +2432,7 @@ Console.WriteLine(emp.FullName);   // compiles; 💥 RuntimeBinderException when
       <h3>1. Array, then collections</h3>
 <pre class="cs">Employee[] employees = new Employee[3];       // size fixed forever
 employees[3] = asha;                           // 💥 IndexOutOfRangeException: can't grow</pre>
-      <p>Collections are ready-made classes in <code>System.Collections.Generic</code>, each for one job. List is only one of them.</p>
+      <p>An array can't grow, so .NET gives ready-made <b>collections</b> in <code>System.Collections.Generic</code>. <code>List&lt;T&gt;</code>, <code>Dictionary&lt;K,V&gt;</code>, <code>HashSet&lt;T&gt;</code>, <code>Queue&lt;T&gt;</code>, <code>Stack&lt;T&gt;</code> and <code>LinkedList&lt;T&gt;</code> are all collections, each built for one job (see the table in section 3).</p>
 
       <h3>2. Big-O: how the work grows with the data</h3>
       <div class="tbl"><table>
