@@ -501,6 +501,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#strings"><span>07</span>Strings</a></li>
       <li><a href="#keywords"><span>07B</span>Keywords</a></li>
       <li><a href="#collections"><span>07C</span>Collections</a></li>
+      <li><a href="#exceptions"><span>07D</span>Exceptions</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
   </nav>
@@ -2542,6 +2543,181 @@ A
         <li>Why return <code>IReadOnlyList&lt;EmployeeDto&gt;</code> instead of <code>List&lt;EmployeeDto&gt;</code>?</li>
         <li>Predict the output of the <code>Numbers()</code> example above with <code>break</code> after the first item.</li>
         <li>Name two things <code>ICollection&lt;T&gt;</code> can do that <code>IEnumerable&lt;T&gt;</code> can't.</li>
+      </ol></div>
+    </section>
+
+
+    <section class="ch lesson" id="exceptions">
+      <div class="ch-head"><span class="ch-no">07D</span><h2>Exception Handling: try/catch/finally, throw vs throw ex, Custom Exceptions, Filters, Global Handling</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">Services throw meaningful exceptions; controllers stay clean; one global handler turns every exception into a consistent HTTP response.</p>
+
+      <h3>1. try / catch / finally</h3>
+<pre class="cs">try
+{
+    var emp = await _repo.GetAsync(id);
+}
+catch (SqlException ex)                  // most specific first
+{
+    _logger.LogError(ex, "DB failed for {Id}", id);
+    throw;
+}
+catch (Exception ex)                     // most general last (else CS0160)
+{
+    _logger.LogError(ex, "Unexpected error");
+    throw;
+}
+finally
+{
+    // ALWAYS runs: success, exception or return. Cleanup goes here.
+}</pre>
+<pre class="cs">int Test()
+{
+    try { return 1; }
+    finally { Console.WriteLine("finally"); }
+}
+Console.WriteLine(Test());</pre>
+<pre class="out">finally
+1        ← the return value is saved, finally runs, then the method returns</pre>
+      <p><code>using</code> is a <code>try/finally</code> that calls <code>Dispose()</code>: prefer it for connections and streams.</p>
+
+      <h3>2. throw vs throw ex</h3>
+<pre class="cs">catch (Exception ex)
+{
+    _logger.LogError(ex, "Payroll failed");
+    throw;          // ✅ keeps the original stack trace
+    // throw ex;    // ❌ resets the stack trace to THIS line
+}
+
+catch (SqlException ex)
+{
+    throw new PayrollException($"Payroll failed for employee {id}", ex);   // ✅ wrap: original kept as InnerException
+}</pre>
+<pre class="out">Real error: TaxCalculator.Compute() line 42
+throw;     → trace shows Compute() line 42          ✅
+throw ex;  → trace starts at PayrollService line 15 ❌</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>Stack trace</th><th>Use when</th></tr></thead>
+        <tbody>
+          <tr><td><code>throw;</code></td><td>kept</td><td>log and rethrow</td></tr>
+          <tr><td><code>throw ex;</code></td><td>reset</td><td>never</td></tr>
+          <tr><td><code>throw new X(msg, ex)</code></td><td>original kept as <code>InnerException</code></td><td>add business context</td></tr>
+          <tr><td><code>throw new X(msg)</code> without <code>ex</code></td><td>original lost</td><td>avoid when wrapping</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>3. Custom exceptions</h3>
+<pre class="cs">public class NotFoundException : Exception
+{
+    public NotFoundException(string entity, object key)
+        : base($"{entity} with id '{key}' was not found.") { }
+}
+public class BusinessRuleException : Exception
+{
+    public string Code { get; }
+    public BusinessRuleException(string code, string message) : base(message) =&gt; Code = code;
+}
+
+public async Task ApproveLeaveAsync(int requestId)
+{
+    var leave = await _repo.GetAsync(requestId)
+        ?? throw new NotFoundException("LeaveRequest", requestId);
+    if (leave.Days &gt; leave.Employee.LeaveBalance)
+        throw new BusinessRuleException("LEAVE_BALANCE", "Not enough leave balance.");
+}</pre>
+      <p>Why not <code>new Exception("Employee not found")</code>? 1) The global handler maps by <b>type</b> (NotFound → 404, BusinessRule → 400); matching message text is fragile. 2) Callers can <code>catch (NotFoundException)</code> just that case. They also carry data (entity, key, code). Create them for situations callers handle differently, not one per method, and don't use exceptions for normal, expected "not found" checks in hot code.</p>
+
+      <h3>4. Filters</h3>
+      <p><b>a) C# exception filter</b> <code>catch … when (…)</code>: catch only if the condition is true; otherwise the exception isn't caught and the stack is untouched.</p>
+<pre class="cs">catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.RequestTimeout)
+{
+    // retry
+}
+// condition false → not caught here; it propagates by itself (no else/throw needed)</pre>
+      <p><b>b) ASP.NET Core <code>IExceptionFilter</code></b>: runs only for exceptions thrown inside MVC controller actions.</p>
+<pre class="cs">public class ApiExceptionFilter : IExceptionFilter      // MVC actions ONLY
+{
+    public void OnException(ExceptionContext context)
+    {
+        if (context.Exception is NotFoundException nf)
+        {
+            context.Result = new NotFoundObjectResult(new { error = nf.Message });
+            context.ExceptionHandled = true;
+        }
+    }
+}
+builder.Services.AddControllers(o =&gt; o.Filters.Add&lt;ApiExceptionFilter&gt;());</pre>
+      <div class="note fix"><span class="tag">Important</span><p>An exception filter never sees errors from middleware (authentication, routing) or minimal APIs: those still return an HTML 500. Use global handling for full coverage.</p></div>
+
+      <h3>5. Global exception handling (.NET 8+)</h3>
+<pre class="cs">public class GlobalExceptionHandler(ILogger&lt;GlobalExceptionHandler&gt; logger) : IExceptionHandler
+{
+    public async ValueTask&lt;bool&gt; TryHandleAsync(HttpContext http, Exception ex, CancellationToken ct)
+    {
+        var (status, title) = ex switch
+        {
+            NotFoundException     =&gt; (StatusCodes.Status404NotFound,  "Not found"),
+            BusinessRuleException =&gt; (StatusCodes.Status400BadRequest, "Business rule violated"),
+            _                     =&gt; (StatusCodes.Status500InternalServerError, "Server error")
+        };
+        if (status == 500) logger.LogError(ex, "Unhandled exception");
+        else               logger.LogWarning("{Title}: {Message}", title, ex.Message);
+
+        http.Response.StatusCode = status;
+        await http.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = status, Title = title,
+            Detail = status == 500 ? "Something went wrong." : ex.Message,   // never leak internals
+            Extensions = { ["traceId"] = http.TraceIdentifier }
+        }, ct);
+        return true;
+    }
+}
+
+// Program.cs
+builder.Services.AddExceptionHandler&lt;GlobalExceptionHandler&gt;();
+builder.Services.AddProblemDetails();
+var app = builder.Build();
+app.UseExceptionHandler();     // FIRST: wraps everything below
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+
+// Controller: no try/catch
+[HttpPost("{id}/approve")]
+public async Task&lt;IActionResult&gt; Approve(int id)
+{
+    await _leaveService.ApproveLeaveAsync(id);
+    return NoContent();
+}</pre>
+<pre class="out">{ "status": 404, "title": "Not found",
+  "detail": "LeaveRequest with id '99' was not found.", "traceId": "0HN7..." }</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>Approach</th><th>Catches</th><th>Use</th></tr></thead>
+        <tbody>
+          <tr><td>try/catch in every action</td><td>that action</td><td>avoid: repeated</td></tr>
+          <tr><td><code>IExceptionFilter</code></td><td>MVC actions only</td><td>older apps, MVC-specific needs</td></tr>
+          <tr><td>Custom middleware</td><td>whole pipeline</td><td>pre-.NET 8 standard</td></tr>
+          <tr><td><code>IExceptionHandler</code> + <code>UseExceptionHandler()</code></td><td>whole pipeline</td><td>.NET 8+ recommended</td></tr>
+        </tbody>
+      </table></div>
+      <p>Keep try/catch only where you can act: retry, fall back to a cache, wrap with context, or clean up. Otherwise let it bubble up. (OOPs guide ch 21, SRP, shows the same handler from the design side.)</p>
+
+      <div class="note fix"><span class="tag">Common mistakes</span><p><code>throw ex;</code> · swallowing with <code>catch { }</code> or returning null · <code>catch (Exception)</code> before specific types · returning <code>ex.StackTrace</code> to the client · exceptions for normal flow in hot loops · <code>UseExceptionHandler()</code> placed after other middleware.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>throw vs throw ex?</summary><div class="a"><p>"throw keeps the original stack trace; throw ex resets it to the catch line, so the real location is lost. To add context I wrap with a new exception and pass the original as innerException."</p></div></details>
+        <details><summary>Why custom exceptions?</summary><div class="a"><p>"So the global handler can map types to status codes, like NotFoundException to 404, and callers can catch specific cases. They describe business situations and can carry data."</p></div></details>
+        <details><summary>What is an exception filter?</summary><div class="a"><p>"In C#, catch ... when catches only if a condition is true, without unwinding the stack otherwise. In ASP.NET Core, IExceptionFilter handles exceptions from MVC actions only."</p></div></details>
+        <details><summary>How do you handle exceptions globally in ASP.NET Core?</summary><div class="a"><p>"Services throw custom exceptions, controllers have no try/catch, and an IExceptionHandler registered with UseExceptionHandler first in the pipeline maps each type to a status code and returns ProblemDetails with a traceId. It logs 500s as errors and never leaks stack traces."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>What does the <code>Test()</code> method above print?</li>
+        <li>A log shows the error at <code>PayrollService.Run()</code> line 15, but the bug is in <code>TaxCalculator.Compute()</code>. What was probably in the catch, and what should it be?</li>
+        <li>Why <code>NotFoundException</code> instead of <code>new Exception("Employee not found")</code>? Two reasons.</li>
+        <li>Rewrite <code>catch (HttpRequestException ex) { if (timeout) retry; else throw; }</code> with an exception filter.</li>
+        <li>An <code>IExceptionFilter</code> is used, but errors from authentication middleware still return an HTML 500. Why, and the fix?</li>
       </ol></div>
     </section>
 
