@@ -2215,6 +2215,7 @@ var emp = new Employee
           <tr><td>Copy (user-defined)</td><td>Takes another object of the same type and copies it. C# has no built-in one.</td><td>Cloning an object</td></tr>
           <tr><td>Static</td><td>Runs once per type, called by the CLR (chapter 02)</td><td>Initialising static data</td></tr>
           <tr><td>Private</td><td>Can't be called from outside the class</td><td>Singleton, factory methods, utility classes</td></tr>
+          <tr><td>Primary (C# 12)</td><td>Parameters written after the class name: <code>class Employee(int id)</code></td><td>Dependency injection, less boilerplate</td></tr>
           <tr><td>Chaining</td><td><code>this(...)</code> or <code>base(...)</code> (chapters 04 and 05)</td><td>Avoid repeating setup code</td></tr>
         </tbody>
       </table></div>
@@ -2245,6 +2246,48 @@ var emp = new Employee
       </div>
       <div class="note fix"><span class="tag">Trap</span><p>The moment you write <i>any</i> constructor, the free default one disappears. If you add <code>Employee(int id)</code>, then <code>new Employee()</code> stops compiling until you write the parameterless one yourself.</p></div>
       <div class="note key"><span class="tag">Shallow vs deep copy</span><p>Copying only the reference (<code>Address = other.Address</code>) is a <b>shallow copy</b>: both employees share one Address object, so changing one changes both. Creating a new Address is a <b>deep copy</b>. <code>MemberwiseClone()</code> gives you a shallow copy.</p></div>
+
+      <h3>Primary constructor (C# 12)</h3>
+      <p>Since C# 12 (.NET 8), a <b>class or struct</b> can declare its constructor parameters right after its name. The parameters are in scope in the whole class body.</p>
+<pre class="cs">// C# 12 primary constructor: parameters right after the class name
+public class Employee(int id, string name)
+{
+    public int Id { get; } = id;          // use the parameters to set properties
+    public string Name { get; } = name;
+    public void Print() =&gt; Console.WriteLine($"{id} {name}");   // or use them directly in any member
+}
+
+// classic version: same result
+public class Employee
+{
+    public int Id { get; }
+    public string Name { get; }
+    public Employee(int id, string name) { Id = id; Name = name; }
+}</pre>
+<pre class="cs">// Most common use: dependency injection
+public class LeaveService(ILeaveRepository repo, ILogger&lt;LeaveService&gt; logger)
+{
+    public async Task ApproveAsync(int id)
+    {
+        logger.LogInformation("Approving {Id}", id);
+        await repo.ApproveAsync(id);
+    }
+}
+
+// other constructors must chain to the primary one
+public class Employee(int id, string name)
+{
+    public Employee() : this(0, "Unknown") { }
+}</pre>
+      <div class="note fix"><span class="tag">Important</span><p>Primary constructor parameters are <b>not <code>readonly</code></b>: code inside the class could reassign them. If you need that guarantee, assign them to a <code>private readonly</code> field (<code>private readonly ILeaveRepository _repo = repo;</code>) or use the classic constructor.</p></div>
+      <div class="add"><span class="tag">Class vs record</span>
+<pre class="cs">public class Employee(string name) { }   // class: name is just a parameter, NOT a property
+public record Employee(string Name);    // record: creates a public init-only Name property</pre>
+      </div>
+      <div class="qa">
+        <div class="label">Interview · primary constructor</div>
+        <details><summary>What is a primary constructor?</summary><div class="a"><p>A C# 12 feature where a class or struct declares its constructor parameters after its name. The parameters can be used anywhere in the class, which removes field-and-assignment boilerplate, especially for dependency injection. Unlike records, a class doesn't get public properties from them, and the parameters aren't readonly.</p></div></details>
+      </div>
 
       <h3>Private constructor and Singleton</h3>
 <pre class="cs">public sealed class AppConfig
