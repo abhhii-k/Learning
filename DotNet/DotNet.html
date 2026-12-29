@@ -2587,7 +2587,7 @@ Console.WriteLine(middle.Length);    // ⚠️ CS8602: possible null dereference
           <tr><td>Effect</td><td>can actually store null</td><td>compiler warnings</td></tr>
         </tbody>
       </table></div>
-      <div class="note fix"><span class="tag">Important · where null is stopped</span><p>The C# runtime and plain <code>System.Text.Json</code> don't enforce <code>string</code> vs <code>string?</code>. But in an <b>ASP.NET Core controller</b> with nullable enabled, MVC treats a non-nullable property as <code>[Required]</code>: <code>"name": null</code> fails model validation and <code>[ApiController]</code> returns an automatic <b>400</b>. Use <code>string?</code> where null is allowed. Tip: <code>&lt;WarningsAsErrors&gt;nullable&lt;/WarningsAsErrors&gt;</code>.</p></div>
+      <div class="note fix"><span class="tag">Important · where null is stopped</span><p>The C# runtime and plain <code>System.Text.Json</code> don't enforce <code>string</code> vs <code>string?</code>. But in an <b>ASP.NET Core controller</b> with nullable enabled, MVC treats a non-nullable property as <code>[Required]</code>: <code>"name": null</code> fails model validation and <code>[ApiController]</code> returns an automatic <b>400</b>. Use <code>string?</code> where null is allowed. Tip: set <code>WarningsAsErrors</code> to <code>nullable</code> in the .csproj.</p></div>
 
       <h3>3. The null operators</h3>
       <div class="tbl"><table>
