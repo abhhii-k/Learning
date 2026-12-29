@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASP.NET Core &amp; Web API</title>
+<meta name="claude:search" content="A study guide on ASP.NET Core and Web APIs for .NET interview preparation: HTTP basics, the request pipeline, middleware, DI, routing, filters, configuration, authentication, REST design, caching, resilience, testing and performance. Readers move through numbered chapters with code samples, flow diagrams and quizzes. Styled like a blueprint sheet with a chapter rail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a blueprint sheet. Sticky chapter rail on the left (top bar on phones), one reading column, drafting-grid background, code and memory diagrams as "drawings". */
+:root {
+  --bg: #eef3f8;
+  --sheet: #ffffff;
+  --grid: rgba(37, 84, 160, 0.07);
+  --fg: #172235;
+  --muted: #5a6880;
+  --line: #d3dce8;
+  --accent: #2554a0;
+  --accent-soft: #e3ecf8;
+  --warn: #b25e09;
+  --warn-soft: #fbf0e2;
+  --ok: #1d7a4c;
+  --ok-soft: #e2f3ea;
+  --bad: #b42b39;
+  --bad-soft: #fbe6e8;
+  --code-bg: #f4f7fb;
+  --kw: #6b38b5;
+  --ty: #0f7a86;
+  --str: #a14d0b;
+  --com: #7a8699;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1524; --sheet: #121c2f; --grid: rgba(120, 165, 235, 0.06);
+    --fg: #e3eaf5; --muted: #93a1b8; --line: #263450;
+    --accent: #7eaaf0; --accent-soft: #1a2a48;
+    --warn: #f0a75a; --warn-soft: #33240f;
+    --ok: #5fcf95; --ok-soft: #12301f;
+    --bad: #f07a86; --bad-soft: #3a1a20;
+    --code-bg: #0f1828; --kw: #c49af5; --ty: #5fd0dc; --str: #f0b27a; --com: #6f7d95;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1524; --sheet: #121c2f; --grid: rgba(120, 165, 235, 0.06);
+  --fg: #e3eaf5; --muted: #93a1b8; --line: #263450;
+  --accent: #7eaaf0; --accent-soft: #1a2a48;
+  --warn: #f0a75a; --warn-soft: #33240f;
+  --ok: #5fcf95; --ok-soft: #12301f;
+  --bad: #f07a86; --bad-soft: #3a1a20;
+  --code-bg: #0f1828; --kw: #c49af5; --ty: #5fd0dc; --str: #f0b27a; --com: #6f7d95;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.wrap {
+  max-width: 1120px; margin: 0 auto;
+  padding-inline: 16px; padding-block: 24px 64px;
+  display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px;
+}
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+
+/* rail */
+nav.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; }
+@media (min-width: 861px) {
+  nav.rail { max-height: calc(100vh - env(safe-area-inset-top, 0px) - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: 4px; }
+}
+nav.rail .grp-l { font: 600 10.5px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 12px 10px 4px; }
+@media (max-width: 860px) { nav.rail .grp-l { display: none; } }
+nav.rail .label { font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+nav.rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: ch; }
+nav.rail a {
+  display: flex; gap: 10px; align-items: baseline; text-decoration: none; color: var(--muted);
+  padding: 5px 10px; border-radius: 6px; font-size: 14px; line-height: 1.35;
+}
+nav.rail a span { font: 12px var(--font-mono); color: var(--accent); min-width: 18px; font-variant-numeric: tabular-nums; }
+nav.rail a:hover, nav.rail a.active { background: var(--accent-soft); color: var(--fg); }
+nav.rail a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) {
+  nav.rail { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 8px; margin-inline: -16px; padding-inline: 16px; border-bottom: 1px solid var(--line); }
+  nav.rail .label { display: none; }
+  nav.rail ol { display: flex; overflow-x: auto; gap: 4px; scrollbar-width: none; }
+  nav.rail a { white-space: nowrap; }
+}
+
+main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+
+/* hero */
+.hero { padding-block: 8px 4px; }
+.eyebrow { font: 600 12px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+h1 {
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(36px, 6vw, 60px);
+  line-height: 1.02; letter-spacing: -0.02em; margin: 12px 0 14px; text-wrap: balance;
+}
+.hero p { max-width: 62ch; color: var(--muted); margin: 0; font-size: 17px; }
+.cast { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.cast .who {
+  font: 500 13px var(--font-mono); padding: 6px 12px; border: 1.5px dashed var(--accent);
+  border-radius: 4px; color: var(--accent); background: var(--sheet);
+}
+.cast .who b { font-weight: 600; }
+
+/* chapters */
+section.ch {
+  background: var(--sheet); border: 1px solid var(--line); border-radius: 10px;
+  padding: clamp(18px, 3vw, 32px); scroll-margin-top: 72px; min-width: 0;
+}
+.ch-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.ch-no { font: 600 13px var(--font-mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 3.4vw, 34px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-weight: 700; font-size: 19px; margin: 26px 0 8px; }
+.lede { font-size: 18px; max-width: 64ch; margin: 10px 0 0; }
+p { max-width: 68ch; }
+.ch p, .ch li { max-width: 68ch; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.grid2 > * { min-width: 0; }
+
+pre.cs {
+  margin: 14px 0 0; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line);
+  border-radius: 8px; overflow-x: auto; font: 13.5px/1.55 var(--font-mono); color: var(--fg); tab-size: 4;
+}
+pre.out { margin: 14px 0 0; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; font: 13.5px/1.55 var(--font-mono); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.logic { display: inline-block; font: 700 12px/1 var(--font-mono); letter-spacing: .06em; padding: 4px 8px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+.logic.and { color: var(--ovr); background: var(--ovr-soft); border: 1px solid var(--ovr); }
+.logic.or { color: var(--ok); background: var(--ok-soft); border: 1px solid var(--ok); }
+pre.cs .k { color: var(--kw); font-weight: 600; }
+pre.cs .t { color: var(--ty); }
+pre.cs .s { color: var(--str); }
+pre.cs .c { color: var(--com); font-style: italic; }
+.file { font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 -8px; }
+
+/* callouts */
+.note { margin-top: 16px; padding: 12px 16px; border-radius: 8px; border: 1px solid; max-width: 72ch; }
+.note .tag { display: block; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.note p { margin: 0; }
+.note.fix { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.note.fix .tag { color: var(--warn); }
+.note.key { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.note.key .tag { color: var(--accent); }
+
+/* interview reveal */
+.qa { margin-top: 18px; display: grid; gap: 8px; }
+.qa > .label { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+details { border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 600; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "Q"; font: 600 12px var(--font-mono); color: var(--accent); }
+details[open] summary { border-bottom: 1px dashed var(--line); }
+details .a { padding: 10px 14px 12px 34px; }
+details .a p { margin: 0 0 6px; }
+
+/* memory diagram */
+.mem { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; margin-top: 16px; align-items: stretch; }
+@media (max-width: 560px) { .mem { grid-template-columns: minmax(0, 1fr); } }
+.zone { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+.zone .zl { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.ref, .obj { font: 13px/1.4 var(--font-mono); border-radius: 6px; padding: 8px 10px; }
+.ref { background: var(--code-bg); border: 1px solid var(--line); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ref em { font-style: normal; color: var(--accent); }
+.obj { background: var(--accent-soft); border: 1.5px solid var(--accent); margin-bottom: 8px; }
+.obj b { display: block; color: var(--accent); margin-bottom: 4px; }
+.obj .dim { color: var(--muted); }
+
+/* tables */
+.tbl { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+
+/* access matrix */
+.am-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.chip {
+  font: 500 13px var(--font-mono); padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--sheet); color: var(--fg);
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sheet); }
+.am-world { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+@media (max-width: 560px) { .am-world { grid-template-columns: minmax(0, 1fr); } }
+.asm { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.asm .zl { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.spot { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); font-size: 14px; transition: background .2s, border-color .2s; }
+.spot .st { font: 600 12px var(--font-mono); white-space: nowrap; }
+.spot.yes { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.spot.yes .st { color: var(--ok); }
+.spot.no { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.spot.no .st { color: var(--bad); }
+.am-say { margin-top: 12px; font-size: 15px; }
+
+/* polymorphism lab */
+.lab { margin-top: 16px; border: 1.5px solid var(--accent); border-radius: 10px; overflow: hidden; }
+.lab-bar { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 14px; background: var(--accent-soft); align-items: center; }
+.lab-bar .grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lab-bar .gl { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.lab-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; }
+@media (max-width: 640px) { .lab-body { grid-template-columns: minmax(0, 1fr); } }
+.lab-body pre.cs { margin: 0; border: 0; border-radius: 0; height: 100%; }
+.console { padding: 14px 16px; background: var(--sheet); border-left: 1px solid var(--line); font: 13.5px/1.5 var(--font-mono); min-width: 0; }
+@media (max-width: 640px) { .console { border-left: 0; border-top: 1px solid var(--line); } }
+.console .zl { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.console .out { font-size: 16px; font-weight: 600; color: var(--ok); }
+.console .why { font-family: var(--font-body); font-size: 14px; color: var(--muted); margin-top: 10px; }
+
+/* ctor order */
+.steps { display: grid; gap: 8px; margin-top: 14px; counter-reset: s; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.steps li::before { counter-increment: s; content: counter(s); font: 600 12px/22px var(--font-mono); text-align: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--sheet); }
+
+/* quiz */
+.quiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
+.qcard { min-width: 0; }
+.qcard { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.qcard .qt { font-weight: 600; margin: 0 0 10px; }
+.qcard pre.cs { margin: 0 0 10px; }
+.opts { display: grid; gap: 6px; }
+.opt {
+  text-align: left; font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--sheet); color: var(--fg);
+}
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt.right { background: var(--ok-soft); border-color: var(--ok); }
+.opt.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.opt:disabled { cursor: default; }
+.explain { margin-top: 10px; font-size: 14.5px; color: var(--muted); }
+.score { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 8px; background: var(--accent-soft); font-weight: 600; }
+.score .n { font: 700 22px var(--font-display); font-variant-numeric: tabular-nums; }
+.btn { font: 600 14px var(--font-body); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--sheet); color: var(--accent); cursor: pointer; }
+
+.road { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.road span { font: 13px var(--font-mono); padding: 5px 10px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); }
+footer { color: var(--muted); font-size: 13px; text-align: left; }
+</style>
+<style>
+.ch ul, .ch ol.plain { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 2px; }
+.ch ul li::marker { color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid; }
+.lg-notes { background: var(--sheet); border-color: var(--fg) !important; }
+.lg-add { background: var(--accent-soft); border-color: var(--accent) !important; }
+.lg-fix { background: var(--warn-soft); border-color: var(--warn) !important; }
+h4 { font-family: var(--font-display); font-weight: 700; font-size: 16px; margin: 18px 0 4px; color: var(--fg); }
+.add { margin-top: 14px; padding: 14px 16px; border-radius: 8px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); min-width: 0; }
+.add > .tag { display: block; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.add pre.cs { background: var(--sheet); }
+.add .mem { margin-top: 10px; }
+.add .zone { background: var(--sheet); }
+.add p:last-child { margin-bottom: 0; }
+.quote { font-style: italic; border-left: 3px solid var(--accent); padding-left: 14px; margin: 12px 0; max-width: 68ch; }
+.meta { background: var(--code-bg); border: 1.5px dashed var(--muted); }
+.meta b { color: var(--muted) !important; }
+.arrow-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 13px var(--font-mono); margin-top: 10px; }
+.arrow-row span.box { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--sheet); }
+.ok { color: var(--ok); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
+</style>
+
+<style>
+.tree-key { color: var(--muted); font-size: 15px; }
+.itypes { display: grid; gap: 14px; margin-top: 12px; }
+.itype { border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.itype > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.itype h4 { margin: 0; font-size: 18px; flex: 1 1 auto; }
+.inum { font: 700 13px/26px var(--font-mono); width: 26px; height: 26px; text-align: center; border-radius: 50%; background: var(--accent); color: var(--sheet); flex: none; }
+.badge { font: 600 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.badge.yes { background: var(--ok-soft); color: var(--ok); }
+.badge.part { background: var(--warn-soft); color: var(--warn); }
+.addtag { font: 600 10px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); background: var(--accent-soft); padding: 2px 6px; border-radius: 4px; font-style: normal; vertical-align: middle; }
+.imean { font-size: 17px; margin: 10px 0 0; }
+.isa { color: var(--muted); font-size: 15px; margin: 4px 0 0; text-align: center; max-width: none; }
+.tree { display: flex; flex-direction: column; align-items: center; margin: 16px 0 10px; overflow-x: auto; padding-bottom: 4px; }
+.tree .node { font: 600 13.5px var(--font-mono); padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--fg); text-align: center; white-space: nowrap; }
+.tree .node small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.tree .node.child { background: var(--sheet); border-width: 2px; }
+.tree .node.iface { border-style: dashed; background: var(--sheet); color: var(--accent); }
+.tree .node.bad { border-color: var(--bad); background: var(--bad-soft); }
+.tree .node.inline { display: inline-block; padding: 2px 8px; font-size: 12px; }
+.vline { width: 2px; height: 18px; background: var(--accent); flex: none; }
+.kids, .parents { display: flex; justify-content: center; }
+.kid, .par { position: relative; padding: 18px 8px 0; display: flex; flex-direction: column; align-items: center; }
+.par { padding: 0 8px 18px; }
+.kid::before, .par::before { content: ""; position: absolute; left: 50%; width: 2px; height: 18px; background: var(--accent); transform: translateX(-1px); }
+.kid::before { top: 0; } .par::before { bottom: 0; }
+.kid::after, .par::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); }
+.kid::after { top: 0; } .par::after { bottom: 0; }
+.kid:first-child::after, .par:first-child::after { left: 50%; }
+.kid:last-child::after, .par:last-child::after { right: 50%; }
+.kid:only-child::after, .par:only-child::after { display: none; }
+.join { align-self: stretch; display: flex; justify-content: center; }
+.tree .join { height: 18px; width: 50%; border: 2px solid var(--accent); border-top: 0; border-radius: 0 0 8px 8px; align-self: center; max-width: 220px; }
+.side { font: 12px var(--font-body); color: var(--muted); margin-top: 6px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 700px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.mini { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+.mini-l { font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+.mini pre.cs { font-size: 12.5px; }
+.mini .tree .node { font-size: 12px; padding: 6px 8px; }
+.mini .par { padding-inline: 4px; }
+td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-weight: 600; }
+</style>
+
+<style>
+:root { --ovr: #b3305d; --ovr-soft: #fbe8ef; --gold: #9a6a00; --gold-soft: #fdf3d6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ovr: #f08ab0; --ovr-soft: #3a1828; --gold: #f2c55c; --gold-soft: #33280c; } }
+:root[data-theme="dark"] { --ovr: #f08ab0; --ovr-soft: #3a1828; --gold: #f2c55c; --gold-soft: #33280c; }
+.sheet-fig { margin-top: 22px; border: 1.5px solid var(--line); border-radius: 12px; padding: 16px; background: var(--sheet); min-width: 0; }
+.fig-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 6px; }
+.fig-head h4 { margin: 0; font-size: 19px; letter-spacing: .01em; }
+.fig-tag { font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.an { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--bad); color: var(--bad); font: 600 12px var(--font-mono); flex: none; }
+/* annotated class */
+.anno { display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 4px; }
+.anno-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.anno-row:last-child { border-bottom: 0; }
+.anno-l { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; padding-left: 10px; position: relative; }
+.anno-l b { color: var(--bad); font-family: var(--font-display); font-size: 16px; }
+.anno-l > span:not(.an) { grid-column: 2; color: var(--ok); font-size: 14px; line-height: 1.4; }
+.anno-l .side-note { grid-column: 1 / -1; margin-top: 8px; font-style: normal; font-size: 13px; border: 1.5px solid var(--accent); border-radius: 6px; padding: 8px 10px; color: var(--fg); background: var(--accent-soft); }
+.anno-row pre.cs { margin: 0; }
+.anno-top, .anno-bot { margin: 10px 0 !important; }
+@media (max-width: 640px) { .anno-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+/* stack heap */
+.sh-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; padding: 14px 0; border-bottom: 1px dashed var(--line); }
+@media (max-width: 640px) { .sh-row { grid-template-columns: minmax(0, 1fr); } }
+.sh-row > * { min-width: 0; }
+.sh-h { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px !important; }
+.sh-fig { display: grid; justify-items: center; gap: 6px; }
+.sh-fig .zl, .zl { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.stackbox { border: 2px solid var(--fg); border-top: 2px dashed var(--muted); padding: 4px; min-width: 150px; display: grid; gap: 4px; }
+.frame { border: 1.5px solid var(--fg); display: grid; text-align: center; font: 14px var(--font-mono); }
+.frame b { padding: 4px; border-bottom: 1px dashed var(--muted); }
+.frame span { padding: 4px; }
+.frame.top { background: var(--accent-soft); }
+.cap { color: var(--muted); font-size: 14px; margin: 4px 0 0; text-align: center; }
+.mem.tight { margin-top: 0; width: 100%; }
+.ipoints { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1.5px solid var(--accent); border-radius: 10px; padding: 6px 4px; }
+.ipoints ul + ul { border-left: 1px solid var(--line); }
+@media (max-width: 560px) { .ipoints { grid-template-columns: minmax(0, 1fr); } .ipoints ul + ul { border-left: 0; } }
+.trick { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+.cloud { border: 2px solid; border-radius: 40px 50px 44px 52px / 36px 30px 40px 34px; padding: 14px 26px; text-align: center; font-size: 16px; line-height: 1.5; }
+.cloud b { display: block; font: 700 22px var(--font-display); }
+.cloud.st { border-color: var(--ok); } .cloud.st b { color: var(--ok); }
+.cloud.hp { border-color: var(--ovr); } .cloud.hp b { color: var(--ovr); }
+.trick-arrow { font-size: 26px; color: var(--muted); }
+/* hiding vs overriding */
+.vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+@media (max-width: 760px) { .vs { grid-template-columns: minmax(0, 1fr); } }
+.vs > * { min-width: 0; }
+.vs-col.hide { --c: var(--accent); --cs: var(--accent-soft); }
+.vs-col.ovr, .vtc.ovr { --c: var(--ovr); --cs: var(--ovr-soft); }
+.vtc.hide { --c: var(--accent); --cs: var(--accent-soft); }
+.vs-title { color: var(--c); margin: 0 0 4px !important; }
+.vs-col pre.cs { font-size: 12.5px; }
+.vs-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+@media (max-width: 480px) { .vs-run { grid-template-columns: minmax(0, 1fr); } }
+.vs-out { border: 2px solid var(--c); border-radius: 8px; padding: 8px 14px; margin-top: 10px; width: fit-content; }
+.vs-out span { display: block; font: 600 11px var(--font-mono); text-transform: uppercase; color: var(--c); }
+.vs-out b { font: 600 16px var(--font-mono); color: var(--c); white-space: nowrap; }
+.band { margin: 18px auto 0; width: fit-content; max-width: 100%; border: 1.5px solid var(--accent); border-radius: 6px; padding: 4px 12px; font: 600 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); text-align: center; }
+.band.small { margin: 0 0 10px; border-color: var(--c, var(--accent)); color: var(--c, var(--accent)); }
+.vs-col .mem { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); margin-top: 0; }
+.vs-col .zone { border-color: var(--c); }
+.vs-col .ref { border-color: var(--c); }
+.vs-col .ref em { color: var(--c); }
+.part { border: 1.5px solid var(--ok); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font: 12px/1.45 var(--font-mono); display: grid; }
+.part b { color: var(--ok); font-family: var(--font-body); font-size: 13px; }
+.part code { background: none; border: 0; padding: 0; color: var(--c); }
+.part small { color: var(--muted); font-size: 11px; }
+.resolve { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (max-width: 480px) { .resolve { grid-template-columns: minmax(0, 1fr); } }
+.rbox { border: 1.5px solid var(--c); border-radius: 8px; padding: 10px; min-width: 0; overflow-wrap: anywhere; }
+.rh { font: 600 13px var(--font-body); color: var(--c); text-align: center; margin-bottom: 6px; }
+.flow { display: grid; justify-items: center; text-align: center; gap: 2px; font-size: 13px; line-height: 1.4; }
+.flow i { font-style: normal; color: var(--c); }
+.flow code { font-size: 12px; }
+.flow .hit { border: 1.5px solid var(--c); background: var(--cs); border-radius: 6px; padding: 4px 8px; font-weight: 600; }
+.yn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 6px; width: 100%; }
+.yn > div { display: grid; gap: 4px; justify-items: center; font-size: 12px; }
+.yn em { font: 600 11px var(--font-mono); font-style: normal; padding: 1px 8px; border-radius: 4px; }
+.yn em.y { color: var(--ok); border: 1px solid var(--ok); } .yn em.n { color: var(--bad); border: 1px solid var(--bad); }
+.keypt { margin-top: 10px; border: 1.5px solid var(--kw); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: var(--kw); text-align: center; }
+.keypt b:first-child { display: block; font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; }
+.summ { margin-top: 10px; border: 1.5px solid var(--c); border-radius: 8px; padding: 8px 12px; font-size: 14px; color: var(--c); }
+.vs.bottom { border-top: 1.5px solid var(--line); padding-top: 14px; margin-top: 18px; }
+.golden { margin-top: 10px; background: var(--gold-soft); border: 1.5px solid var(--gold); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.golden b { display: block; color: var(--gold); text-decoration: underline; }
+.vt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vtc { display: grid; justify-items: center; gap: 4px; border: 1.5px solid var(--c); border-radius: 8px; padding: 10px; font: 13px var(--font-mono); text-align: center; }
+.vtc .zl { color: var(--c); }
+.vtt { font-weight: 600; color: var(--c); }
+.vtc i { font-style: normal; color: var(--c); }
+.vtm { border: 1.5px solid var(--c); background: var(--cs); border-radius: 6px; padding: 4px 8px; }
+</style>
+
+<style>
+.newtag { font: 600 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; color: var(--ok); background: var(--ok-soft); padding: 3px 8px; border-radius: 999px; }
+.lg-new { background: var(--ok-soft); border-color: var(--ok) !important; }
+.rel-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+@media (max-width: 720px) { .rel-strip { grid-template-columns: minmax(0, 1fr); } }
+.rel { border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+.rel p { margin: 8px 0 0; font-size: 14px; }
+.rel-k { font: 700 16px var(--font-display); margin-bottom: 10px; }
+.rel-d { display: flex; align-items: center; gap: 0; }
+.rel-d .node { font: 600 12px var(--font-mono); padding: 6px 8px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent-soft); white-space: nowrap; }
+.ln { flex: 1 1 auto; min-width: 24px; height: 2px; background: var(--fg); position: relative; }
+.ln.agg::before, .ln.comp::before { content: ""; position: absolute; left: -1px; top: 50%; width: 10px; height: 10px; transform: translateY(-50%) rotate(45deg); border: 2px solid var(--fg); background: var(--sheet); }
+.ln.comp::before { background: var(--fg); }
+.solid-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+@media (max-width: 640px) { .solid-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sl { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 12px 6px; border-radius: 10px; border: 1.5px solid var(--accent); text-decoration: none; color: var(--fg); background: var(--accent-soft); }
+.sl b { font: 800 30px/1 var(--font-display); color: var(--accent); }
+.sl span { font-size: 13px; line-height: 1.3; }
+.sl:hover { background: var(--sheet); }
+.principle { border-top: 1.5px solid var(--line); margin-top: 22px; padding-top: 4px; scroll-margin-top: 72px; }
+.principle h3 { display: flex; gap: 10px; align-items: center; }
+.pl { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--accent); color: var(--sheet); font: 800 20px var(--font-display); flex: none; }
+.pdef { font-size: 17px; margin: 0; }
+.bad-good { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.vs.stack { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .bad-good { grid-template-columns: minmax(0, 1fr); } }
+.bad-good > div { min-width: 0; }
+.bad-good pre.cs { font-size: 12.5px; margin-top: 6px; }
+.bg-l { font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
+.bg-l.no { color: var(--bad); } .bg-l.ok { color: var(--ok); }
+.ans { background: var(--code-bg); border-left: 3px solid var(--ok); padding: 8px 12px; border-radius: 0 6px 6px 0; margin-top: 12px; font-size: 15px; }
+.life { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 720px) { .life { grid-template-columns: minmax(0, 1fr); } }
+.lc { border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.lc > b { font: 700 18px var(--font-display); color: var(--accent); }
+.lc-sub { display: block; font: 12px var(--font-mono); color: var(--muted); }
+.lc p { margin: 8px 0 0; font-size: 14.5px; }
+.lc .lc-use { color: var(--muted); }
+.checklist { columns: 2 260px; column-gap: 24px; margin-top: 12px; padding: 0; list-style: none; }
+.checklist li { break-inside: avoid; padding: 3px 0; }
+.checklist a { color: var(--fg); text-decoration: none; border-bottom: 1px dashed var(--line); }
+.checklist a:hover { color: var(--accent); }
+.checklist .ck { color: var(--ok); font-weight: 700; margin-right: 6px; }
+</style>
+<style>
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font: 13px var(--font-mono); }
+.flow .box { padding: 8px 12px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent-soft); }
+.flow .box small { display: block; color: var(--muted); font-size: 11px; }
+.flow .arr { color: var(--muted); }
+.months { display: grid; gap: 10px; margin-top: 14px; }
+.month { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.month b { font: 600 12px var(--font-mono); color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.month.now { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 520px) { .month { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.status { font: 600 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.status.wait { color: var(--warn); background: var(--warn-soft); }
+.status.done { color: var(--ok); background: var(--ok-soft); }
+.ch ol.plain > li { min-width: 0; }
+.steps li { display: block; position: relative; padding-left: 36px; }
+.steps li::before { position: absolute; left: 0; top: 1px; }
+.ch li code { overflow-wrap: anywhere; }
+.status.todo { color: var(--muted); background: var(--code-bg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="rail" aria-label="Chapters">
+    <div class="label">Chapters</div>
+    <ol id="toc">
+      <li class="grp-l" aria-hidden="true">Plan</li>
+      <li><a href="#roadmap"><span>00</span>Part B Roadmap</a></li>
+      <li class="grp-l" aria-hidden="true">Lessons</li>
+      <li><a href="#web"><span>B1</span>Web Basics &amp; HTTP</a></li>
+      <li><a href="#next"><span>→</span>What's Next</a></li>
+    </ol>
+  </nav>
+  <main>
+    <header class="hero">
+      <div class="eyebrow">ASP.NET Core · Web API · lesson by lesson</div>
+      <h1>ASP.NET Core &amp; Web API</h1>
+      <p>Part B of your interview roadmap, built the same way as the OOPs and .NET Fundamentals guides: one chapter at a time, explained directly with code, using an HR Web API (Employees, Managers, Developers) called from an Angular front end. New chapters are added here after each lesson and quiz.</p>
+      <div class="cast">
+        <div class="who"><b>Angular</b> HR app</div>
+        <div class="who"><b>HrApi</b> ASP.NET Core</div>
+        <div class="who"><b>EmployeesController</b></div>
+        <div class="who"><b>SQL Server</b> via EF Core</div>
+      </div>
+      <div class="legend">
+        <span><i class="lg-notes"></i>Plain text: the lesson</span>
+        <span><i class="lg-add"></i>Blue box: example or picture</span>
+        <span><i class="lg-fix"></i>Amber box: watch out / correction</span>
+      </div>
+    </header>
+
+    <!-- 00 ROADMAP -->
+    <section class="ch" id="roadmap">
+      <div class="ch-head"><span class="ch-no">00</span><h2>Part B Roadmap: ASP.NET Core and Web APIs</h2></div>
+      <p class="lede">About 25% of a .NET interview. Each chapter is one session at interview depth for a 4-year developer, with interview questions and a quiz.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>#</th><th>Chapter</th><th>Covers</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>B1</td><td>Web basics</td><td>HTTP request/response, headers, status codes, what happens when you call an API endpoint</td><td><span class="status wait">quiz pending</span></td></tr>
+          <tr><td>B2</td><td>Program.cs and the request lifecycle</td><td>Kestrel, host, middleware, pipeline order, Use / Run / Map, custom middleware</td><td><span class="status todo">next</span></td></tr>
+          <tr><td>B3</td><td>Dependency Injection</td><td>recap of .NET guide ch 06 + keyed services, open generics, TryAdd</td><td><span class="status todo">recap</span></td></tr>
+          <tr><td>B4</td><td>Routing, controllers, minimal APIs</td><td>attribute routing, model binding, validation, ProblemDetails</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B5</td><td>Filters</td><td>action / exception / authorization / result filters, filters vs middleware</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B6</td><td>Configuration and logging</td><td>appsettings, environments, Options pattern, user secrets, ILogger, Serilog</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B7</td><td>Authentication and authorization</td><td>authN vs authZ, JWT, OAuth 2.0 / OpenID Connect, roles vs policies, Entra ID</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B8</td><td>REST API design</td><td>HTTP methods, idempotency, status codes, OpenAPI, versioning, pagination, CORS</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B9</td><td>Caching and rate limiting</td><td>in-memory, Redis, output caching, compression, rate limiting</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B10</td><td>Resilience and health</td><td>HttpClientFactory, Polly retry / circuit breaker, health checks, BackgroundService</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B11</td><td>Unit and integration testing</td><td>xUnit, Moq, WebApplicationFactory, what to test</td><td><span class="status todo">todo</span></td></tr>
+          <tr><td>B12</td><td>Performance scenarios</td><td>optimizing a slow API, memory leaks, pagination, connection pooling, profiling</td><td><span class="status todo">todo</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="note key"><span class="tag">Already covered elsewhere</span><p>DI and lifetimes: .NET guide ch 06. async/await: ch 05. Global exception handling with <code>IExceptionHandler</code>: ch 08. These chapters link back instead of repeating.</p></div>
+    </section>
+
+    <!-- B1 WEB BASICS -->
+    <section class="ch lesson" id="web">
+      <div class="ch-head"><span class="ch-no">B1</span><h2>Web Basics: HTTP, Headers, Status Codes, What Happens When You Call an API</h2><span class="newtag">Lesson</span></div>
+      <p class="lede">Every Web API question sits on top of HTTP. If you can explain one request from Angular to SQL Server and back, you can answer most "how does it work" questions.</p>
+
+      <h3>1. What is HTTP?</h3>
+      <p><b>HTTP</b> (HyperText Transfer Protocol) is a text-based <b>request/response</b> protocol. The client (Angular, Postman, another service) sends a request; the server (your ASP.NET Core API) sends back exactly one response.</p>
+      <ul>
+        <li><b>Stateless</b>: the server does not remember earlier requests. Every request must carry what the server needs (for example the JWT in the <code>Authorization</code> header).</li>
+        <li><b>HTTPS</b> = HTTP inside a <b>TLS</b> encrypted connection. Same messages, but nobody in between can read or change them.</li>
+      </ul>
+
+      <h3>2. Anatomy of a request</h3>
+<pre class="out">GET /api/employees/5?includeManager=true HTTP/1.1      ← request line: method, path + query, version
+Host: hr.contoso.com                                    ← headers: metadata about the request
+Accept: application/json
+Authorization: Bearer eyJhbGciOiJSUzI1NiIs...
+                                                        ← blank line ends the headers
+(no body for GET)</pre>
+<pre class="out">POST /api/employees HTTP/1.1
+Host: hr.contoso.com
+Content-Type: application/json                          ← tells the server the body format
+Authorization: Bearer eyJ...
+
+{ "name": "Asha", "role": "Developer", "salary": 1200000 }   ← body</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>Part</th><th>Example</th><th>In ASP.NET Core</th></tr></thead>
+        <tbody>
+          <tr><td>Method</td><td><code>GET</code>, <code>POST</code></td><td><code>[HttpGet]</code>, <code>[HttpPost]</code></td></tr>
+          <tr><td>Path</td><td><code>/api/employees/5</code></td><td><code>[Route("api/[controller]")]</code> + <code>{id}</code> → <code>int id</code></td></tr>
+          <tr><td>Query string</td><td><code>?includeManager=true</code></td><td><code>[FromQuery] bool includeManager</code></td></tr>
+          <tr><td>Headers</td><td><code>Authorization</code></td><td><code>[FromHeader]</code>, <code>Request.Headers</code></td></tr>
+          <tr><td>Body</td><td>JSON</td><td><code>[FromBody] CreateEmployeeDto dto</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>3. Anatomy of a response</h3>
+<pre class="out">HTTP/1.1 201 Created                                    ← status line: status code + reason
+Content-Type: application/json; charset=utf-8
+Location: https://hr.contoso.com/api/employees/42       ← where the new resource lives
+
+{ "id": 42, "name": "Asha", "role": "Developer" }</pre>
+<pre class="cs"><span class="k">[ApiController]</span>
+<span class="k">[Route</span>(<span class="s">"api/[controller]"</span>)]
+<span class="k">public class</span> <span class="t">EmployeesController</span>(<span class="t">IEmployeeService</span> service) : <span class="t">ControllerBase</span>
+{
+    [<span class="t">HttpGet</span>(<span class="s">"{id:int}"</span>)]
+    <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">ActionResult</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; Get(<span class="k">int</span> id, <span class="t">CancellationToken</span> ct)
+    {
+        <span class="k">var</span> emp = <span class="k">await</span> service.GetAsync(id, ct);
+        <span class="k">return</span> emp <span class="k">is null</span> ? NotFound() : Ok(emp);                 <span class="c">// 404 or 200</span>
+    }
+
+    [<span class="t">HttpPost</span>]
+    <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">ActionResult</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; Create(<span class="t">CreateEmployeeDto</span> dto, <span class="t">CancellationToken</span> ct)
+    {
+        <span class="k">var</span> created = <span class="k">await</span> service.CreateAsync(dto, ct);
+        <span class="k">return</span> CreatedAtAction(<span class="k">nameof</span>(Get), <span class="k">new</span> { id = created.Id }, created);   <span class="c">// 201 + Location header</span>
+    }
+}</pre>
+      <p><code>Ok()</code>, <code>NotFound()</code> and <code>CreatedAtAction()</code> only choose the <b>status code, headers and body</b>. The JSON is written by the framework's serializer (System.Text.Json).</p>
+
+      <h3>4. HTTP methods (short version; full REST design is B8)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Method</th><th>HR API example</th><th>Body?</th><th>Safe</th><th>Idempotent</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET</code></td><td>read employee 5</td><td>no</td><td class="ok">yes</td><td class="ok">yes</td></tr>
+          <tr><td><code>POST</code></td><td>create an employee</td><td>yes</td><td class="no">no</td><td class="no">no</td></tr>
+          <tr><td><code>PUT</code></td><td>replace employee 5</td><td>yes</td><td class="no">no</td><td class="ok">yes</td></tr>
+          <tr><td><code>PATCH</code></td><td>change only salary</td><td>yes</td><td class="no">no</td><td class="no">not guaranteed</td></tr>
+          <tr><td><code>DELETE</code></td><td>remove employee 5</td><td>usually no</td><td class="no">no</td><td class="ok">yes</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Safe</b> = does not change data. <b>Idempotent</b> = sending the same request 1 time or 10 times leaves the server in the same state. That is why a retry of <code>PUT</code> or <code>DELETE</code> is harmless, but a retried <code>POST</code> can create two employees.</p>
+
+      <h3>5. Status codes</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Family</th><th>Meaning</th><th>Common ones in a Web API</th></tr></thead>
+        <tbody>
+          <tr><td>1xx</td><td>informational</td><td>rarely seen in APIs</td></tr>
+          <tr><td>2xx</td><td>success</td><td><b>200</b> OK · <b>201</b> Created · <b>204</b> No Content (PUT/DELETE with no body)</td></tr>
+          <tr><td>3xx</td><td>redirect</td><td><b>301/302</b> moved · <b>304</b> Not Modified (cache)</td></tr>
+          <tr><td>4xx</td><td><b>client</b> made a mistake</td><td><b>400</b> bad input · <b>401</b> not logged in · <b>403</b> logged in but not allowed · <b>404</b> not found · <b>409</b> conflict · <b>422</b> validation · <b>429</b> too many requests</td></tr>
+          <tr><td>5xx</td><td><b>server</b> failed</td><td><b>500</b> unhandled exception · <b>502/503/504</b> gateway / unavailable / timeout</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note fix"><span class="tag">Watch out</span><p><b>401 vs 403</b> is a favourite: 401 = "who are you?" (missing or invalid token). 403 = "I know who you are, but you can't do this" (a Developer calling a Manager-only endpoint). And never return 200 with <code>{ "error": ... }</code> in the body: clients, logs and monitoring all rely on the status code.</p></div>
+
+      <h3>6. Headers worth knowing</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Header</th><th>Direction</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>Content-Type</code></td><td>both</td><td>format of <b>this</b> body (<code>application/json</code>). Wrong value → ASP.NET Core returns <b>415</b>.</td></tr>
+          <tr><td><code>Accept</code></td><td>request</td><td>format the client <b>wants back</b> (content negotiation)</td></tr>
+          <tr><td><code>Authorization</code></td><td>request</td><td><code>Bearer &lt;JWT&gt;</code> (B7)</td></tr>
+          <tr><td><code>Cookie</code> / <code>Set-Cookie</code></td><td>req / resp</td><td>browser-managed state (sessions, auth cookies)</td></tr>
+          <tr><td><code>Cache-Control</code>, <code>ETag</code></td><td>response</td><td>can the client cache it, and for how long (B9)</td></tr>
+          <tr><td><code>Location</code></td><td>response</td><td>URL of the created resource (with 201)</td></tr>
+          <tr><td><code>Origin</code> / <code>Access-Control-Allow-Origin</code></td><td>req / resp</td><td>CORS: may Angular on <code>localhost:4200</code> call the API on another origin? (B8)</td></tr>
+          <tr><td><code>traceparent</code> / <code>X-Correlation-Id</code></td><td>both</td><td>one id to follow a request across services and logs</td></tr>
+        </tbody>
+      </table></div>
+<pre class="cs">[<span class="t">HttpGet</span>(<span class="s">"me"</span>)]
+<span class="k">public</span> <span class="t">IActionResult</span> Me([<span class="t">FromHeader</span>(Name = <span class="s">"X-Correlation-Id"</span>)] <span class="k">string</span>? correlationId)
+{
+    <span class="k">var</span> accept = Request.Headers.Accept.ToString();       <span class="c">// read any header</span>
+    Response.Headers[<span class="s">"X-Correlation-Id"</span>] = correlationId ?? HttpContext.TraceIdentifier;   <span class="c">// write one</span>
+    <span class="k">return</span> Ok(<span class="k">new</span> { accept });
+}</pre>
+
+      <h3>7. What happens when you call an API endpoint? (the big one)</h3>
+      <p>Angular runs <code>http.get('https://hr.contoso.com/api/employees/5')</code>:</p>
+      <ol class="steps">
+        <li><b>DNS</b>: the browser turns <code>hr.contoso.com</code> into an IP address.</li>
+        <li><b>TCP connection</b> to that IP on port 443 (reused if one is already open: keep-alive).</li>
+        <li><b>TLS handshake</b>: certificate checked, encryption keys agreed. Now it is HTTPS.</li>
+        <li>(Browser only) <b>CORS preflight</b>: if the origin differs and the request is not "simple" (for example it has an <code>Authorization</code> header), the browser first sends <code>OPTIONS</code> and checks the allowed origins.</li>
+        <li>The <b>HTTP request</b> is sent. In Azure it usually passes a load balancer / App Gateway / App Service front end first.</li>
+        <li><b>Kestrel</b> (the ASP.NET Core web server) parses the bytes into an <code>HttpContext</code> (Request + Response).</li>
+        <li>The <b>middleware pipeline</b> runs in order: exception handler → HTTPS redirection → routing → CORS → authentication → authorization → endpoint (B2).</li>
+        <li><b>Routing</b> picks <code>EmployeesController.Get</code>; <b>model binding</b> turns <code>"5"</code> into <code>int id</code>; filters run (B5).</li>
+        <li>The action calls the service (from <b>DI</b>, ch 06), which calls <b>EF Core</b> → SQL Server with <code>await</code>, so the thread goes back to the pool while SQL works (ch 05).</li>
+        <li>The result is <b>serialized</b> to JSON; status <code>200</code> and headers are set.</li>
+        <li>The response goes back <b>out through the middleware</b> in reverse order, then over the same connection to the browser.</li>
+        <li>Angular's <code>HttpClient</code> gets the <code>Observable</code> value; the component renders it.</li>
+      </ol>
+<pre class="out">Angular ──DNS──▶ IP
+   │ TCP + TLS (443)
+   ▼
+[Load balancer / App Service front end]
+   ▼
+Kestrel ─▶ HttpContext
+   ▼
+Middleware: ExceptionHandler → HttpsRedirection → Routing → CORS → AuthN → AuthZ
+   ▼                                                              ▲ response flows back up
+EmployeesController.Get(5) ─▶ EmployeeService ─▶ EF Core ─▶ SQL Server
+   ▼
+200 OK + JSON ──────────────────────────────────────────────────▶ Angular</pre>
+      <div class="note key"><span class="tag">Interview tip</span><p>Give the short version first (DNS, TLS, Kestrel, middleware, routing, controller, DB, JSON response), then offer to go deeper into any step. Interviewers use your answer to choose the next question, usually middleware order or authentication.</p></div>
+
+      <h3>8. HTTP versions (one line each)</h3>
+      <ul>
+        <li><b>HTTP/1.1</b>: text, one request at a time per connection (browsers open ~6 connections).</li>
+        <li><b>HTTP/2</b>: binary, many requests at once over one connection (multiplexing), header compression. Needed by <b>gRPC</b>.</li>
+        <li><b>HTTP/3</b>: runs on QUIC (UDP), faster connection setup, better on bad networks. Kestrel supports all three.</li>
+      </ul>
+
+      <div class="add"><span class="tag">Capstone link</span><p>In the Enterprise Knowledge Assistant, the chat endpoint streams the answer token by token with <code>Content-Type: text/event-stream</code> (Server-Sent Events) instead of one JSON response, the document upload is a <code>POST</code> with <code>multipart/form-data</code>, and every request carries an Entra ID token in <code>Authorization: Bearer</code>.</p></div>
+
+      <div class="add"><span class="tag">Hands-on (15 min)</span><ol class="plain">
+        <li>Run any Web API you have (or <code>dotnet new webapi -n HrApi</code>, then <code>dotnet run</code>).</li>
+        <li>Run <code>curl -i https://localhost:&lt;port&gt;/weatherforecast</code> (<code>-k</code> if the dev certificate complains). <code>-i</code> prints the status line and headers.</li>
+        <li>Call a URL that does not exist and note the status code. Then send <code>curl -i -X POST -H "Content-Type: text/plain" -d "hi" &lt;a POST endpoint&gt;</code> and note the code.</li>
+        <li>In Angular, open DevTools → Network, click one API call and find: method, status, <code>Content-Type</code>, <code>Authorization</code>, and any <code>OPTIONS</code> preflight.</li>
+      </ol></div>
+
+      <div class="note fix"><span class="tag">Common mistakes</span><p>Saying "HTTP keeps a session" (it is stateless) · mixing up 401 and 403 · returning 200 for errors · confusing <code>Content-Type</code> (what I send) with <code>Accept</code> (what I want back) · thinking CORS protects the API (it is a browser rule; Postman and curl ignore it) · forgetting the response also passes back through the middleware.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>What happens when you call an API endpoint?</summary><div class="a"><p>"The client resolves the host with DNS, opens a TCP connection and does a TLS handshake. It sends the HTTP request. Kestrel parses it into an HttpContext, the middleware pipeline runs (exception handling, routing, CORS, authentication, authorization), routing selects the controller action, model binding fills the parameters, the action calls services from DI and the database asynchronously, the result is serialized to JSON with a status code, and the response flows back through the middleware to the client."</p></div></details>
+        <details><summary>What does "HTTP is stateless" mean, and how do you keep a user logged in?</summary><div class="a"><p>"The server doesn't remember previous requests; each request is independent. So every request carries its own credentials, usually a JWT in the Authorization header for APIs, or an auth cookie for browser apps. That also makes APIs easy to scale out, because any instance can serve any request."</p></div></details>
+        <details><summary>401 vs 403?</summary><div class="a"><p>"401 Unauthorized means the caller isn't authenticated: no token or an invalid one. 403 Forbidden means the caller is authenticated but doesn't have permission, like a Developer calling a Manager-only endpoint."</p></div></details>
+        <details><summary>What is idempotency, and which methods are idempotent?</summary><div class="a"><p>"An operation is idempotent if repeating it gives the same server state as doing it once. GET, PUT and DELETE are idempotent; POST isn't, so a retried POST can create duplicates. For safe POST retries we use an idempotency key header."</p></div></details>
+        <details><summary>Content-Type vs Accept?</summary><div class="a"><p>"Content-Type describes the format of the body being sent. Accept tells the server which formats the client wants in the response. If the API can't read the Content-Type it returns 415 Unsupported Media Type."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Angular sends <code>DELETE /api/employees/7</code> twice because of a retry. The first call deletes the employee. What should the second call return, and why is DELETE still called idempotent?</li>
+        <li>A Developer with a valid token calls <code>POST /api/salaries/approve</code>, which needs the Manager role. Which status code, and which one if the token had expired?</li>
+        <li>Your API returns <code>415</code> for a POST from a new client. What is the most likely cause?</li>
+        <li>Put these in order: routing, TLS handshake, Kestrel creates HttpContext, DNS, authentication middleware, model binding, JSON serialization.</li>
+        <li>Postman can call your API but Angular on <code>localhost:4200</code> gets a CORS error. Why the difference, and what does the browser send first?</li>
+      </ol></div>
+    </section>
+
+    <!-- NEXT -->
+    <section class="ch" id="next">
+      <div class="ch-head"><span class="ch-no">→</span><h2>What's Next</h2></div>
+      <p>Next: <b>B2: Program.cs and the request lifecycle</b> (Kestrel, the host, middleware order, Use / Run / Map, custom middleware).</p>
+      <div class="road"><span>B2 Pipeline</span><span>B3 DI recap</span><span>B4 Routing</span><span>B5 Filters</span><span>B6 Config</span><span>B7 Auth</span><span>B8 REST</span><span>B9 Caching</span><span>B10 Resilience</span><span>B11 Testing</span><span>B12 Performance</span></div>
+    </section>
+
+    <footer>ASP.NET Core &amp; Web API · part of your Learning repo, next to the OOPs and .NET Fundamentals guides.</footer>
+  </main>
+</div>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+  if (!("IntersectionObserver" in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (!en.isIntersecting) return;
+      links.forEach(function (a) { a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id); });
+    });
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  document.querySelectorAll("section.ch[id]").forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>
