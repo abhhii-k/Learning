@@ -501,6 +501,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#strings"><span>07</span>Strings</a></li>
       <li><a href="#keywords"><span>07B</span>Keywords</a></li>
       <li><a href="#collections"><span>07C</span>Collections</a></li>
+      <li><a href="#nulls"><span>07D</span>Null handling</a></li>
       <li><a href="#exceptions"><span>08</span>Exceptions</a></li>
       <li><a href="#next"><span>→</span>What's Next</a></li>
     </ol>
@@ -2546,6 +2547,113 @@ A
       </ol></div>
     </section>
 
+
+    <section class="ch lesson" id="nulls">
+      <div class="ch-head"><span class="ch-no">07D</span><h2>Null Handling &amp; Pattern Matching: int?, Nullable Reference Types, ?? ?. ??= !, switch expressions</h2><span class="newtag">Lesson</span></div>
+      <p class="lede"><code>NullReferenceException</code> is the most common runtime error. C# gives you types that say whether something can be null, operators that handle null safely, and patterns that test shape and values.</p>
+
+      <h3>1. int?: nullable value types</h3>
+<pre class="cs">public class Employee
+{
+    public int Id { get; set; }                       // always has a value
+    public int? ManagerId { get; set; }               // CEO has no manager → null
+    public DateTime? TerminationDate { get; set; }    // still working → null
+}
+
+int? managerId = null;
+if (managerId.HasValue) Console.WriteLine(managerId.Value);
+int id  = managerId.GetValueOrDefault();     // 0 if null
+int id2 = managerId ?? -1;                   // -1 if null
+int bad = managerId.Value;                   // 💥 InvalidOperationException when null</pre>
+      <p><code>int?</code> is <code>Nullable&lt;int&gt;</code>, a struct with <code>HasValue</code> and <code>Value</code>. In EF Core, <code>int?</code> maps to a NULL column and <code>int</code> to NOT NULL.</p>
+
+      <h3>2. Nullable reference types (C# 8+)</h3>
+<pre class="cs">&lt;Nullable&gt;enable&lt;/Nullable&gt;   &lt;!-- .csproj, on by default in new projects --&gt;
+
+public class EmployeeDto
+{
+    public string Name { get; set; } = "";       // must never be null
+    public string? MiddleName { get; set; }      // may be null
+}
+
+string name = null;                  // ⚠️ CS8600
+string? middle = null;               // ✅
+Console.WriteLine(middle.Length);    // ⚠️ CS8602: possible null dereference</pre>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th><code>int?</code></th><th><code>string?</code></th></tr></thead>
+        <tbody>
+          <tr><td>Kind</td><td>value type made nullable</td><td>reference type marked "may be null"</td></tr>
+          <tr><td>Runtime type</td><td><code>Nullable&lt;int&gt;</code></td><td>same <code>string</code></td></tr>
+          <tr><td>Effect</td><td>can actually store null</td><td>compiler warnings</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note fix"><span class="tag">Important · where null is stopped</span><p>The C# runtime and plain <code>System.Text.Json</code> don't enforce <code>string</code> vs <code>string?</code>. But in an <b>ASP.NET Core controller</b> with nullable enabled, MVC treats a non-nullable property as <code>[Required]</code>: <code>"name": null</code> fails model validation and <code>[ApiController]</code> returns an automatic <b>400</b>. Use <code>string?</code> where null is allowed. Tip: <code>&lt;WarningsAsErrors&gt;nullable&lt;/WarningsAsErrors&gt;</code>.</p></div>
+
+      <h3>3. The null operators</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Operator</th><th>Meaning</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><code>?.</code> / <code>?[]</code></td><td>if null, stop and give null</td><td><code>emp?.Manager?.Name</code></td></tr>
+          <tr><td><code>??</code></td><td>if left is null, use right</td><td><code>emp?.Name ?? "Unknown"</code></td></tr>
+          <tr><td><code>??=</code></td><td>assign only if currently null</td><td><code>_cache ??= Load();</code></td></tr>
+          <tr><td><code>!</code></td><td>"trust me, not null": silences the warning, checks nothing</td><td><code>emp!.Name</code></td></tr>
+        </tbody>
+      </table></div>
+<pre class="cs">string managerName = emp?.Manager?.Name ?? "No manager";
+int? count = emp?.Skills?.Count;                          // ?. on a value-type result gives int?
+_departments ??= await _repo.GetDepartmentsAsync();      // load only the first time
+var leave = await _repo.GetAsync(id) ?? throw new NotFoundException("Leave", id);
+
+if (emp is null) return NotFound();          // preferred null check (no overloaded ==)
+ArgumentNullException.ThrowIfNull(request);  // guard clause (.NET 6+)</pre>
+      <p><code>x = x ?? Load();</code> and <code>x ??= Load();</code> give the same result; <code>??=</code> is the short form. <code>!</code> is not a fix: a real null still throws at runtime.</p>
+
+      <h3>4. Pattern matching and switch expressions</h3>
+<pre class="cs">if (ex is NotFoundException nf) Console.WriteLine(nf.Message);        // type + declaration
+if (emp is { IsActive: true, Department.Name: "IT" }) { ... }          // property pattern (also not-null)
+if (emp.Salary is &gt;= 50000 and &lt; 100000) { ... }                       // relational + logical
+if (emp.Role is "Manager" or "Director") { ... }
+
+decimal Bonus(Employee e) =&gt; e switch
+{
+    null                                   =&gt; throw new ArgumentNullException(nameof(e)),
+    { Role: "Manager", Salary: &gt; 100000 }  =&gt; e.Salary * 0.20m,     // specific first
+    { Role: "Manager" }                    =&gt; e.Salary * 0.15m,
+    { Role: "Developer" }                  =&gt; e.Salary * 0.10m,
+    _                                      =&gt; 0
+};</pre>
+      <p>Arms are checked top to bottom and the first match wins. <code>_</code> is the default; without it an unmatched value throws <code>SwitchExpressionException</code>. Add conditions with <code>when</code>.</p>
+      <div class="note fix"><span class="tag">Important · arm order</span>
+<pre class="cs">// ❌ CS8510: "&gt; 100000" is unreachable because "&gt; 50000" already matches it → doesn't compile
+string Level(decimal salary) =&gt; salary switch { &gt; 50000 =&gt; "Mid", &gt; 100000 =&gt; "Senior", _ =&gt; "Junior" };
+
+// ✅ most specific first
+string Level(decimal salary) =&gt; salary switch
+{
+    &gt; 100000 =&gt; "Senior",
+    &gt; 50000  =&gt; "Mid",
+    _        =&gt; "Junior"
+};</pre>
+        <p>An arm already covered by an earlier arm is a <b>compile error (CS8510)</b>, not a warning.</p></div>
+
+      <div class="note fix"><span class="tag">Common mistakes</span><p><code>.Value</code> on an <code>int?</code> without checking <code>HasValue</code> · thinking <code>string?</code> is checked at runtime everywhere · adding <code>!</code> to every warning · forgetting <code>_</code> · putting a general arm before a specific one.</p></div>
+
+      <div class="qa">
+        <div class="label">Interview questions</div>
+        <details><summary>int? vs string??</summary><div class="a"><p>"int? is Nullable&lt;int&gt;, a real type with HasValue and Value. string? is a nullable reference type annotation: same runtime type, the compiler just warns. In controllers, MVC also treats non-nullable properties as required."</p></div></details>
+        <details><summary>Explain ?., ?? and ??=</summary><div class="a"><p>"?. stops and returns null if the left side is null, ?? supplies a default when the left side is null, and ??= assigns only when the variable is null, which is handy for lazy initialization."</p></div></details>
+        <details><summary>What does the ! operator do?</summary><div class="a"><p>"It's the null-forgiving operator: it silences the compiler warning but does no check, so a real null still throws at runtime. I use it only when I know better than the compiler."</p></div></details>
+        <details><summary>Why use switch expressions and patterns?</summary><div class="a"><p>"They replace long if/else chains and casts with a single expression that tests type, properties and ranges. The compiler checks for unreachable arms and missing cases."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li><code>Employee? emp = null;</code> What do <code>emp?.Name ?? "N/A"</code> and <code>(emp?.LeaveBalance).HasValue</code> print?</li>
+        <li>Nullable is enabled and a controller receives <code>"name": null</code> for <code>string Name</code>. What happens?</li>
+        <li>Difference between <code>_settings = _settings ?? LoadSettings();</code> and <code>_settings ??= LoadSettings();</code>?</li>
+        <li>A teammate silences every nullable warning with <code>!</code>. What's the risk?</li>
+        <li>Find the bug: <code>salary switch { &gt; 50000 =&gt; "Mid", &gt; 100000 =&gt; "Senior", _ =&gt; "Junior" }</code>.</li>
+      </ol></div>
+    </section>
 
     <section class="ch lesson" id="exceptions">
       <div class="ch-head"><span class="ch-no">08</span><h2>Exception Handling: try/catch/finally, throw vs throw ex, Custom Exceptions, Filters, Global Handling</h2><span class="newtag">Lesson</span></div>
