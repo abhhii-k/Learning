@@ -476,6 +476,24 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
 .ch li code { overflow-wrap: anywhere; }
 .status.todo { color: var(--muted); background: var(--code-bg); }
 </style>
+<style>
+.hx { margin-top: 14px; border: 1.5px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; background: var(--sheet); }
+.hx-l { font: 600 12px var(--font-mono); color: var(--muted); margin-top: 6px; }
+.hx-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.hx-p { display: grid; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 2px solid var(--c); background: var(--cs); min-width: 0; }
+.hx-p code { background: none; border: 0; padding: 0; font-size: 15px; font-weight: 600; color: var(--c); overflow-wrap: anywhere; }
+.hx-p b { font-size: 13px; } .hx-p span { font-size: 12.5px; color: var(--muted); }
+.hx-p.m { --c: var(--kw); --cs: color-mix(in srgb, var(--kw) 10%, transparent); }
+.hx-p.p { --c: var(--accent); --cs: var(--accent-soft); }
+.hx-p.q { --c: var(--warn); --cs: var(--warn-soft); }
+.hx-p.v { --c: var(--ok); --cs: var(--ok-soft); }
+.hx-say { margin: 2px 0 0; font-size: 15px; }
+.hx-rows { display: grid; gap: 6px; }
+.hx-rows > div { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--code-bg); }
+.hx-rows code { background: none; border: 0; padding: 0; overflow-wrap: anywhere; }
+.hx-rows span { font-size: 13px; color: var(--muted); }
+.hx-blank { padding: 6px 10px; border: 1.5px dashed var(--line); border-radius: 6px; font-size: 13.5px; color: var(--muted); }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -544,18 +562,50 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       </ul>
 
       <h3>2. Anatomy of a request</h3>
-<pre class="out">GET /api/employees/5?includeManager=true HTTP/1.1      ← request line: method, path + query, version
-Host: hr.contoso.com                                    ← headers: metadata about the request
-Accept: application/json
-Authorization: Bearer eyJhbGciOiJSUzI1NiIs...
-                                                        ← blank line ends the headers
-(no body for GET)</pre>
-<pre class="out">POST /api/employees HTTP/1.1
-Host: hr.contoso.com
-Content-Type: application/json                          ← tells the server the body format
-Authorization: Bearer eyJ...
+      <p>An HTTP request is just text with <b>4 parts</b>, always in this order. The first line is cut into pieces below.</p>
+      <div class="hx">
+        <div class="hx-l">Part 1 · Request line (one line, 4 pieces separated by spaces)</div>
+        <div class="hx-line">
+          <div class="hx-p m"><code>GET</code><b>Method</b><span>what to do</span></div>
+          <div class="hx-p p"><code>/api/employees/5</code><b>Path</b><span>which resource</span></div>
+          <div class="hx-p q"><code>?includeManager=true</code><b>Query string</b><span>extra options, starts with <code>?</code></span></div>
+          <div class="hx-p v"><code>HTTP/1.1</code><b>Version</b><span>HTTP version used</span></div>
+        </div>
+        <p class="hx-say">Read it as one sentence: "<b>GET</b> me <b>employee 5</b>, <b>with the manager included</b>, speaking <b>HTTP/1.1</b>."</p>
 
-{ "name": "Asha", "role": "Developer", "salary": 1200000 }   ← body</pre>
+        <div class="hx-l">Part 2 · Headers (one per line, <code>Name: value</code>)</div>
+        <div class="hx-rows">
+          <div><code>Host: hr.contoso.com</code><span>which server / website</span></div>
+          <div><code>Accept: application/json</code><span>"please answer in JSON"</span></div>
+          <div><code>Authorization: Bearer eyJhbGci...</code><span>who I am (the JWT token)</span></div>
+        </div>
+
+        <div class="hx-l">Part 3 · One empty line</div>
+        <div class="hx-blank">(empty line) → tells the server "headers are finished"</div>
+
+        <div class="hx-l">Part 4 · Body (optional)</div>
+        <div class="hx-blank">GET has no body. The data is already in the path and query.</div>
+      </div>
+
+      <p>The same 4 parts for a <b>POST</b> that creates an employee. Now Part 4 has data:</p>
+      <div class="hx">
+        <div class="hx-line">
+          <div class="hx-p m"><code>POST</code><b>Method</b><span>create</span></div>
+          <div class="hx-p p"><code>/api/employees</code><b>Path</b><span>the employees list</span></div>
+          <div class="hx-p q"><code>(no query)</code><b>Query string</b><span>optional</span></div>
+          <div class="hx-p v"><code>HTTP/1.1</code><b>Version</b></div>
+        </div>
+        <div class="hx-rows">
+          <div><code>Host: hr.contoso.com</code><span>which server</span></div>
+          <div><code>Content-Type: application/json</code><span>"the body I'm sending is JSON"</span></div>
+          <div><code>Authorization: Bearer eyJ...</code><span>who I am</span></div>
+        </div>
+        <div class="hx-blank">(empty line)</div>
+        <div class="hx-rows"><div><code>{ "name": "Asha", "role": "Developer", "salary": 1200000 }</code><span>body: the new employee</span></div></div>
+      </div>
+      <div class="add"><span class="tag">Same request in Angular</span>
+<pre class="cs"><span class="k">this</span>.http.get(<span class="s">'https://hr.contoso.com/api/employees/5'</span>, { params: { includeManager: <span class="k">true</span> } });
+<span class="c">// Angular builds the request line + headers for you; the interceptor adds Authorization.</span></pre></div>
       <div class="tbl"><table>
         <thead><tr><th>Part</th><th>Example</th><th>In ASP.NET Core</th></tr></thead>
         <tbody>
@@ -568,11 +618,22 @@ Authorization: Bearer eyJ...
       </table></div>
 
       <h3>3. Anatomy of a response</h3>
-<pre class="out">HTTP/1.1 201 Created                                    ← status line: status code + reason
-Content-Type: application/json; charset=utf-8
-Location: https://hr.contoso.com/api/employees/42       ← where the new resource lives
-
-{ "id": 42, "name": "Asha", "role": "Developer" }</pre>
+      <p>A response has the same shape, but the first line is the <b>status line</b>:</p>
+      <div class="hx">
+        <div class="hx-l">Part 1 · Status line</div>
+        <div class="hx-line">
+          <div class="hx-p v"><code>HTTP/1.1</code><b>Version</b></div>
+          <div class="hx-p m"><code>201</code><b>Status code</b><span>number the code reads</span></div>
+          <div class="hx-p p"><code>Created</code><b>Reason</b><span>text for humans</span></div>
+        </div>
+        <div class="hx-l">Part 2 · Headers</div>
+        <div class="hx-rows">
+          <div><code>Content-Type: application/json</code><span>body is JSON</span></div>
+          <div><code>Location: https://hr.contoso.com/api/employees/42</code><span>where the new employee lives</span></div>
+        </div>
+        <div class="hx-l">Part 3 · Empty line, then Part 4 · Body</div>
+        <div class="hx-rows"><div><code>{ "id": 42, "name": "Asha", "role": "Developer" }</code><span>the created employee</span></div></div>
+      </div>
 <pre class="cs"><span class="k">[ApiController]</span>
 <span class="k">[Route</span>(<span class="s">"api/[controller]"</span>)]
 <span class="k">public class</span> <span class="t">EmployeesController</span>(<span class="t">IEmployeeService</span> service) : <span class="t">ControllerBase</span>
