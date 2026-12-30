@@ -502,6 +502,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#absint"><span>16</span>Abstract vs Interface</a></li>
       <li><a href="#objectclass"><span>17</span>object Class</a></li>
       <li><a href="#initanon"><span>18</span>Initializer &amp; Anonymous</a></li>
+      <li><a href="#types4"><span>18B</span>struct · class · record · tuple</a></li>
       <li><a href="#relations"><span>19</span>Association · Aggregation · Composition</a></li>
       <li><a href="#compinh"><span>20</span>Composition vs Inheritance</a></li>
       <li><a href="#solid"><span>21</span>SOLID</a></li>
@@ -3110,6 +3111,132 @@ public async Task&lt;List&lt;EmployeeSummaryDto&gt;&gt; GetSummariesAsync()
         <details><summary>Anonymous type vs tuple vs record?</summary><div class="a"><p>Anonymous types: method-local, read-only, great in LINQ. Tuples <code>(int Id, string Name)</code>: lightweight value types you can return from methods. Records: named types with value equality, for DTOs shared across the app.</p></div></details>
       </div>
     </section>
+    <!-- 18B STRUCT CLASS RECORD TUPLE -->
+    <section class="ch lesson" id="types4">
+      <div class="ch-head"><span class="ch-no">18B</span><h2>struct vs class vs record vs tuple</h2><span class="newtag">New lesson</span></div>
+      <p class="lede">Four ways to group data in C#. They differ in where they live in memory (value vs reference), how <code>==</code> compares them, and whether you can change them.</p>
+
+      <h3>1. The four in one screen</h3>
+<pre class="cs">// class: reference type, mutable, compared by reference
+public class Employee { public int Id { get; set; } public string Name { get; set; } = ""; }
+
+// struct: value type, copied on assignment, compared by value (Equals)
+public struct Point { public int X; public int Y; }
+
+// record: reference type (by default), immutable-friendly, compared by value
+public record EmployeeDto(int Id, string Name);
+
+// tuple: lightweight value type, no type name needed
+(int Id, string Name) emp = (101, "Asha");</pre>
+
+      <h3>2. Comparison table</h3>
+      <div class="tbl"><table>
+        <thead><tr><th></th><th>class</th><th>struct</th><th>record (class)</th><th>tuple</th></tr></thead>
+        <tbody>
+          <tr><td>Kind</td><td>reference</td><td>value</td><td>reference</td><td>value (<code>ValueTuple</code>)</td></tr>
+          <tr><td>Assignment <code>b = a</code></td><td>copies the reference (same object)</td><td>copies all the data</td><td>copies the reference</td><td>copies all the data</td></tr>
+          <tr><td><code>==</code> / <code>Equals</code></td><td>same object?</td><td>same values (<code>Equals</code>; <code>==</code> only if you define it)</td><td>same values (generated)</td><td>same values</td></tr>
+          <tr><td>Mutable?</td><td>yes</td><td>yes (make it <code>readonly struct</code>)</td><td>positional props are <code>init</code>-only</td><td>yes, fields are mutable</td></tr>
+          <tr><td>Inheritance</td><td>yes</td><td>no (interfaces only)</td><td>records inherit from records</td><td>no</td></tr>
+          <tr><td><code>ToString()</code></td><td>type name</td><td>type name</td><td><code>EmployeeDto { Id = 1, Name = Asha }</code></td><td><code>(1, Asha)</code></td></tr>
+          <tr><td>Best for</td><td>entities, services, behavior</td><td>small values (≤16 bytes)</td><td>DTOs, value objects</td><td>quick multi-value returns inside code</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>3. Equality and copy: the key difference</h3>
+<pre class="cs">var c1 = new Employee { Id = 1, Name = "Asha" };
+var c2 = new Employee { Id = 1, Name = "Asha" };
+Console.WriteLine(c1 == c2);          // False: two different objects
+
+var r1 = new EmployeeDto(1, "Asha");
+var r2 = new EmployeeDto(1, "Asha");
+Console.WriteLine(r1 == r2);          // True: same values
+Console.WriteLine(ReferenceEquals(r1, r2)); // False: still two objects
+
+var p1 = new Point { X = 1, Y = 2 };
+var p2 = p1;                          // full copy
+p2.X = 99;
+Console.WriteLine(p1.X);              // 1: p1 is not affected
+
+var e1 = c1;                          // same object
+e1.Name = "Ravi";
+Console.WriteLine(c1.Name);           // Ravi: both variables point to one object</pre>
+      <p><b>Memory (simplified):</b> a class/record variable holds a reference to an object on the heap. A struct/tuple local holds its data directly (on the stack, or inline inside the object that contains it).</p>
+
+      <h3>4. record features</h3>
+<pre class="cs">public record EmployeeDto(int Id, string Name);
+
+var a = new EmployeeDto(1, "Asha");
+// a.Name = "Ravi";                    // ❌ compile error: init-only
+var b = a with { Name = "Ravi" };      // ✅ non-destructive copy: new object, a unchanged
+var (id, name) = b;                    // deconstruction is generated too
+
+public record struct Money(decimal Amount, string Currency);          // value-type record (C# 10)
+public readonly record struct EmployeeId(int Value);                 // immutable value-type record</pre>
+      <p><code>record</code> = <code>record class</code>. <code>record struct</code> gives value-type storage with record conveniences (<code>==</code>, <code>ToString</code>, <code>with</code>).</p>
+
+      <h3>5. Tuples</h3>
+<pre class="cs">(int Total, int Active) GetCounts(List&lt;Employee&gt; list)
+    =&gt; (list.Count, list.Count(e =&gt; e.IsActive));
+
+var counts = GetCounts(employees);
+Console.WriteLine(counts.Total);       // named elements
+
+var (total, active) = GetCounts(employees);   // deconstruct
+(a, b) = (b, a);                              // swap without a temp variable</pre>
+      <p>Modern tuples are <code>System.ValueTuple</code> (structs, named elements). The old <code>System.Tuple&lt;T1,T2&gt;</code> is a class with <code>Item1</code>/<code>Item2</code>; avoid it in new code. Element names are compile-time only: they don't survive reflection or JSON serialization.</p>
+
+      <div class="add"><span class="tag">Enterprise: one HR Web API, all four</span>
+<pre class="cs">// class → EF Core entity: identity, mutable, tracked by DbContext
+public class Employee
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public decimal Salary { get; set; }
+}
+
+// record → request/response DTOs: immutable, value equality, clean ToString in logs
+public record CreateEmployeeRequest(string Name, decimal Salary);
+public record EmployeeResponse(int Id, string Name);
+
+// readonly record struct → small value object, no heap allocation
+public readonly record struct Money(decimal Amount, string Currency);
+
+// tuple → private helper inside a service, never in the API contract
+private (bool IsValid, string? Error) Validate(CreateEmployeeRequest req)
+    =&gt; req.Salary &lt;= 0 ? (false, "Salary must be positive") : (true, null);
+
+[HttpPost]
+public async Task&lt;ActionResult&lt;EmployeeResponse&gt;&gt; Create(CreateEmployeeRequest req)
+{
+    var (ok, error) = Validate(req);
+    if (!ok) return BadRequest(error);
+    var emp = new Employee { Name = req.Name, Salary = req.Salary };
+    _db.Employees.Add(emp);
+    await _db.SaveChangesAsync();
+    return CreatedAtAction(nameof(Get), new { id = emp.Id }, new EmployeeResponse(emp.Id, emp.Name));
+}</pre>
+        <p><b>How to choose:</b> it has an identity or behavior and changes over time → <b>class</b>. It's data passed between layers or over HTTP → <b>record</b>. It's a tiny value like money or a coordinate → <b>readonly (record) struct</b>. It's two or three values returned from a private method → <b>tuple</b>.</p>
+      </div>
+
+      <div class="note fix"><span class="tag">Common mistakes</span><p>Using a record for an EF Core entity (value equality and <code>with</code> copies confuse the change tracker; use a class) · large or mutable structs (every assignment copies, and changing a copy doesn't change the original) · returning tuples from public APIs or controllers (names are lost in JSON: you get <code>{"item1":…}</code>; use a record) · thinking records are value types (<code>record</code> is a class unless you write <code>record struct</code>).</p></div>
+
+      <div class="qa"><div class="label">Interview</div>
+        <details><summary>Difference between struct and class?</summary><div class="a"><p>"A class is a reference type: assignment copies the reference, so two variables can share one object, and it supports inheritance. A struct is a value type: assignment copies the data, it can't inherit, and it suits small, immutable values like a point or money. I make structs readonly to avoid copy bugs."</p></div></details>
+        <details><summary>What is a record and when do you use it?</summary><div class="a"><p>"A record is a type with value-based equality, generated ToString, deconstruction and with-expressions. Positional properties are init-only, so it's immutable by default. I use records for DTOs and request/response models, and classes for EF Core entities."</p></div></details>
+        <details><summary>record vs record struct?</summary><div class="a"><p>"record is a reference type on the heap; record struct is a value type copied on assignment. Both get value equality. I use readonly record struct for tiny value objects like an EmployeeId or Money."</p></div></details>
+        <details><summary>When would you use a tuple instead of a class or record?</summary><div class="a"><p>"For returning two or three values from a private or local method, like (IsValid, Error). For anything public, serialized or reused, I create a named record, because tuple names are lost at runtime and in JSON."</p></div></details>
+      </div>
+
+      <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li>Two <code>Employee</code> class objects have the same Id and Name. What does <code>a == b</code> print? And for two equal <code>EmployeeDto</code> records?</li>
+        <li><code>var p2 = p1; p2.X = 99;</code> where <code>Point</code> is a struct. What is <code>p1.X</code>? What if <code>Point</code> were a class?</li>
+        <li>What does <code>var b = a with { Name = "Ravi" };</code> do to <code>a</code>?</li>
+        <li>A controller returns a tuple <code>(int Id, string Name)</code>. What JSON does Angular receive, and what should you use instead?</li>
+        <li>Pick the type for each: an EF Core <code>Leave</code> entity, a <code>LeaveResponse</code> DTO, a <code>Money</code> value, and a private method that returns a count and a total.</li>
+      </ol></div>
+    </section>
+
     <!-- 19 RELATIONSHIPS -->
     <section class="ch lesson" id="relations">
       <div class="ch-head"><span class="ch-no">19</span><h2>Association, Aggregation, Composition</h2><span class="newtag">New lesson</span></div>
