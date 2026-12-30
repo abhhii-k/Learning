@@ -3144,23 +3144,35 @@ public record EmployeeDto(int Id, string Name);
       </table></div>
 
       <h3>3. Equality and copy: the key difference</h3>
-<pre class="cs">var c1 = new Employee { Id = 1, Name = "Asha" };
+<pre class="cs">// ── class: Employee (reference type) ──
+var c1 = new Employee { Id = 1, Name = "Asha" };
 var c2 = new Employee { Id = 1, Name = "Asha" };
 Console.WriteLine(c1 == c2);          // False: two different objects
 
+// ── record: EmployeeDto (reference type, value equality) ──
 var r1 = new EmployeeDto(1, "Asha");
 var r2 = new EmployeeDto(1, "Asha");
 Console.WriteLine(r1 == r2);          // True: same values
 Console.WriteLine(ReferenceEquals(r1, r2)); // False: still two objects
 
+// ── struct: Point (value type) ──
 var p1 = new Point { X = 1, Y = 2 };
 var p2 = p1;                          // full copy
 p2.X = 99;
 Console.WriteLine(p1.X);              // 1: p1 is not affected
 
+// ── class again: copying a reference ──
 var e1 = c1;                          // same object
 e1.Name = "Ravi";
-Console.WriteLine(c1.Name);           // Ravi: both variables point to one object</pre>
+Console.WriteLine(c1.Name);           // Ravi: both variables point to one object
+
+// ── tuple: (int, string) (value type) ──
+var t1 = (Id: 1, Name: "Asha");
+var t2 = (Id: 1, Name: "Asha");
+Console.WriteLine(t1 == t2);          // True: compared by values
+var t3 = t1;                          // full copy
+t3.Name = "Ravi";
+Console.WriteLine(t1.Name);           // Asha: t1 is not affected</pre>
       <p><b>Memory (simplified):</b> a class/record variable holds a reference to an object on the heap. A struct/tuple local holds its data directly (on the stack, or inline inside the object that contains it).</p>
 
       <h3>4. record features</h3>
