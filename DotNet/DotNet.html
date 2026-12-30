@@ -2902,7 +2902,11 @@ public async Task&lt;IActionResult&gt; Approve(int id)
   function go(it) {
     var d = it.el.closest("details");
     while (d) { d.open = true; d = d.parentElement.closest("details"); }
-    it.el.scrollIntoView({ behavior: "smooth", block: "start" });
+    var rail = document.querySelector("nav.rail");
+    var off = (rail && getComputedStyle(rail).position === "sticky" && rail.getBoundingClientRect().width > innerWidth * 0.6) ? rail.offsetHeight + 12 : 24;
+    it.el.style.scrollMarginTop = off + "px";
+    function jump() { it.el.scrollIntoView({ behavior: "instant", block: "start" }); }
+    jump(); setTimeout(jump, 250); setTimeout(jump, 800);
     it.el.classList.remove("srch-hit"); void it.el.offsetWidth; it.el.classList.add("srch-hit");
     res.classList.remove("open"); box.blur();
   }
