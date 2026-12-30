@@ -3187,7 +3187,7 @@ public struct EmployeeInfo
     public int Id;          // value stored inside the struct
     public string Name;     // only the reference is stored inside; "Asha" lives on the heap
 }</pre>
-      <p>A struct can't inherit (it can implement interfaces) and always has a default value (all fields zero/null). A copy is <b>shallow</b>: C# copies only the struct's own fields. For a reference field like <code>string</code> or <code>List&lt;T&gt;</code>, it copies the <i>address</i>, not the object, so both copies point to the same object (a <i>deep</i> copy would also clone that object). That's safe for immutable <code>string</code>, but a shared <code>List</code> changes for both. Keep structs small, <code>readonly</code> and made of value types.</p>
+      <p>A struct can't inherit (it can implement interfaces) and always has a default value (all fields zero/null). A copy is <b>shallow</b>: C# copies every field declared in the struct, both value-type and reference-type fields. A value field (<code>int Id</code>) gets its value copied. For a reference field like <code>string</code> or <code>List&lt;T&gt;</code>, it copies the <i>address</i>, not the object, so both copies point to the same object (a <i>deep</i> copy would also clone that object). That's safe for immutable <code>string</code>, but a shared <code>List</code> changes for both. Keep structs small, <code>readonly</code> and made of value types.</p>
 
       <h3>5. record features</h3>
 <pre class="cs">public record EmployeeDto(int Id, string Name);
