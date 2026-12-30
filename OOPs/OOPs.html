@@ -502,7 +502,7 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
       <li><a href="#absint"><span>16</span>Abstract vs Interface</a></li>
       <li><a href="#objectclass"><span>17</span>object Class</a></li>
       <li><a href="#initanon"><span>18</span>Initializer &amp; Anonymous</a></li>
-      <li><a href="#types4"><span>18B</span>struct · class · record · tuple</a></li>
+      <li><a href="#types4"><span>18B</span>class · struct · record · tuple</a></li>
       <li><a href="#relations"><span>19</span>Association · Aggregation · Composition</a></li>
       <li><a href="#compinh"><span>20</span>Composition vs Inheritance</a></li>
       <li><a href="#solid"><span>21</span>SOLID</a></li>
@@ -3113,7 +3113,7 @@ public async Task&lt;List&lt;EmployeeSummaryDto&gt;&gt; GetSummariesAsync()
     </section>
     <!-- 18B STRUCT CLASS RECORD TUPLE -->
     <section class="ch lesson" id="types4">
-      <div class="ch-head"><span class="ch-no">18B</span><h2>struct vs class vs record vs tuple</h2><span class="newtag">New lesson</span></div>
+      <div class="ch-head"><span class="ch-no">18B</span><h2>class vs struct vs record vs tuple</h2><span class="newtag">New lesson</span></div>
       <p class="lede">Four ways to group data in C#. They differ in where they live in memory (value vs reference), how <code>==</code> compares them, and whether you can change them.</p>
 
       <h3>1. The four in one screen</h3>
@@ -3144,29 +3144,28 @@ public record EmployeeDto(int Id, string Name);
       </table></div>
 
       <h3>3. Equality and copy: the key difference</h3>
-<pre class="cs">// ── class: Employee (reference type) ──
+<pre class="cs">// ── 1. class: Employee (reference type) ──
 var c1 = new Employee { Id = 1, Name = "Asha" };
 var c2 = new Employee { Id = 1, Name = "Asha" };
 Console.WriteLine(c1 == c2);          // False: two different objects
 
-// ── record: EmployeeDto (reference type, value equality) ──
-var r1 = new EmployeeDto(1, "Asha");
-var r2 = new EmployeeDto(1, "Asha");
-Console.WriteLine(r1 == r2);          // True: same values
-Console.WriteLine(ReferenceEquals(r1, r2)); // False: still two objects
+var e1 = c1;                          // copies the reference: same object
+e1.Name = "Ravi";
+Console.WriteLine(c1.Name);           // Ravi: both variables point to one object
 
-// ── struct: Point (value type) ──
+// ── 2. struct: Point (value type) ──
 var p1 = new Point { X = 1, Y = 2 };
 var p2 = p1;                          // full copy
 p2.X = 99;
 Console.WriteLine(p1.X);              // 1: p1 is not affected
 
-// ── class again: copying a reference ──
-var e1 = c1;                          // same object
-e1.Name = "Ravi";
-Console.WriteLine(c1.Name);           // Ravi: both variables point to one object
+// ── 3. record: EmployeeDto (reference type, value equality) ──
+var r1 = new EmployeeDto(1, "Asha");
+var r2 = new EmployeeDto(1, "Asha");
+Console.WriteLine(r1 == r2);          // True: same values
+Console.WriteLine(ReferenceEquals(r1, r2)); // False: still two objects
 
-// ── tuple: (int, string) (value type) ──
+// ── 4. tuple: (int, string) (value type) ──
 var t1 = (Id: 1, Name: "Asha");
 var t2 = (Id: 1, Name: "Asha");
 Console.WriteLine(t1 == t2);          // True: compared by values
@@ -3175,7 +3174,22 @@ t3.Name = "Ravi";
 Console.WriteLine(t1.Name);           // Asha: t1 is not affected</pre>
       <p><b>Memory (simplified):</b> a class/record variable holds a reference to an object on the heap. A struct/tuple local holds its data directly (on the stack, or inline inside the object that contains it).</p>
 
-      <h3>4. record features</h3>
+      <h3>4. struct details</h3>
+<pre class="cs">public readonly struct Coordinate       // readonly: fields can't change after creation
+{
+    public int X { get; }
+    public int Y { get; }
+    public Coordinate(int x, int y) { X = x; Y = y; }
+}
+
+public struct EmployeeInfo
+{
+    public int Id;          // value stored inside the struct
+    public string Name;     // only the reference is stored inside; "Asha" lives on the heap
+}</pre>
+      <p>A struct can't inherit (it can implement interfaces) and always has a default value (all fields zero/null). A copy is <b>shallow</b>: a reference field like <code>string</code> or <code>List&lt;T&gt;</code> is shared by both copies. That's safe for immutable <code>string</code>, but a shared <code>List</code> changes for both. Keep structs small, <code>readonly</code> and made of value types.</p>
+
+      <h3>5. record features</h3>
 <pre class="cs">public record EmployeeDto(int Id, string Name);
 
 var a = new EmployeeDto(1, "Asha");
@@ -3187,7 +3201,7 @@ public record struct Money(decimal Amount, string Currency);          // value-t
 public readonly record struct EmployeeId(int Value);                 // immutable value-type record</pre>
       <p><code>record</code> = <code>record class</code>. <code>record struct</code> gives value-type storage with record conveniences (<code>==</code>, <code>ToString</code>, <code>with</code>).</p>
 
-      <h3>5. Tuples</h3>
+      <h3>6. Tuples</h3>
 <pre class="cs">(int Total, int Active) GetCounts(List&lt;Employee&gt; list)
     =&gt; (list.Count, list.Count(e =&gt; e.IsActive));
 
@@ -3207,12 +3221,12 @@ public class Employee
     public decimal Salary { get; set; }
 }
 
+// readonly record struct → small value object, no heap allocation
+public readonly record struct Money(decimal Amount, string Currency);
+
 // record → request/response DTOs: immutable, value equality, clean ToString in logs
 public record CreateEmployeeRequest(string Name, decimal Salary);
 public record EmployeeResponse(int Id, string Name);
-
-// readonly record struct → small value object, no heap allocation
-public readonly record struct Money(decimal Amount, string Currency);
 
 // tuple → private helper inside a service, never in the API contract
 private (bool IsValid, string? Error) Validate(CreateEmployeeRequest req)
@@ -3228,10 +3242,10 @@ public async Task&lt;ActionResult&lt;EmployeeResponse&gt;&gt; Create(CreateEmplo
     await _db.SaveChangesAsync();
     return CreatedAtAction(nameof(Get), new { id = emp.Id }, new EmployeeResponse(emp.Id, emp.Name));
 }</pre>
-        <p><b>How to choose:</b> it has an identity or behavior and changes over time → <b>class</b>. It's data passed between layers or over HTTP → <b>record</b>. It's a tiny value like money or a coordinate → <b>readonly (record) struct</b>. It's two or three values returned from a private method → <b>tuple</b>.</p>
+        <p><b>How to choose:</b> it has an identity or behavior and changes over time → <b>class</b>. It's a tiny value like money or a coordinate → <b>readonly (record) struct</b>. It's data passed between layers or over HTTP → <b>record</b>. It's two or three values returned from a private method → <b>tuple</b>.</p>
       </div>
 
-      <div class="note fix"><span class="tag">Common mistakes</span><p>Using a record for an EF Core entity (value equality and <code>with</code> copies confuse the change tracker; use a class) · large or mutable structs (every assignment copies, and changing a copy doesn't change the original) · returning tuples from public APIs or controllers (names are lost: System.Text.Json skips fields, so you get <code>{}</code>; Newtonsoft gives <code>{"Item1":…}</code>; use a record) · thinking records are value types (<code>record</code> is a class unless you write <code>record struct</code>).</p></div>
+      <div class="note fix"><span class="tag">Common mistakes</span><p><b>class:</b> using a class DTO and expecting <code>==</code> to compare values · <b>struct:</b> large or mutable structs (every assignment copies, and changing a copy doesn't change the original) · <b>record:</b> using it for an EF Core entity (value equality and <code>with</code> copies confuse the change tracker; use a class), or thinking it's a value type (<code>record</code> is a class unless you write <code>record struct</code>) · <b>tuple:</b> returning it from public APIs or controllers (names are lost: System.Text.Json skips fields, so you get <code>{}</code>; Newtonsoft gives <code>{"Item1":…}</code>; use a record).</p></div>
 
       <div class="qa"><div class="label">Interview</div>
         <details><summary>Difference between struct and class?</summary><div class="a"><p>"A class is a reference type: assignment copies the reference, so two variables can share one object, and it supports inheritance. A struct is a value type: assignment copies the data, it can't inherit, and it suits small, immutable values like a point or money. I make structs readonly to avoid copy bugs."</p></div></details>
@@ -3241,11 +3255,11 @@ public async Task&lt;ActionResult&lt;EmployeeResponse&gt;&gt; Create(CreateEmplo
       </div>
 
       <div class="add"><span class="tag">Quiz</span><ol class="plain">
+        <li><code>var b = a; b.Name = "Ravi";</code> where <code>Employee</code> is a class. What is <code>a.Name</code>? And <code>p2 = p1; p2.X = 99;</code> where <code>Point</code> is a struct: what is <code>p1.X</code>?</li>
         <li>Two <code>Employee</code> class objects have the same Id and Name. What does <code>a == b</code> print? And for two equal <code>EmployeeDto</code> records?</li>
-        <li><code>var p2 = p1; p2.X = 99;</code> where <code>Point</code> is a struct. What is <code>p1.X</code>? What if <code>Point</code> were a class?</li>
         <li>What does <code>var b = a with { Name = "Ravi" };</code> do to <code>a</code>?</li>
         <li>A controller returns a tuple <code>(int Id, string Name)</code>. What JSON does Angular receive, and what should you use instead?</li>
-        <li>Pick the type for each: an EF Core <code>Leave</code> entity, a <code>LeaveResponse</code> DTO, a <code>Money</code> value, and a private method that returns a count and a total.</li>
+        <li>Pick the type for each: an EF Core <code>Leave</code> entity, a <code>Money</code> value, a <code>LeaveResponse</code> DTO, and a private method that returns a count and a total.</li>
       </ol></div>
     </section>
 
