@@ -460,7 +460,26 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
 </head>
 <body>
 <div class="wrap">
+<style>
+/* search */
+.srch { position: relative; margin: 0 0 12px; }
+.srch input { width: 100%; box-sizing: border-box; font: 14px var(--font-body); color: var(--fg); background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.srch input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.srch-res { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; max-height: 60vh; overflow-y: auto; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 4px; }
+.srch-res.open { display: block; }
+.srch-res button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 8px; cursor: pointer; color: var(--fg); font: 13px/1.4 var(--font-body); }
+.srch-res button:hover, .srch-res button.sel { background: var(--accent-soft); }
+.srch-res b { display: block; font-weight: 600; }
+.srch-res .no { font: 11px var(--font-mono); color: var(--accent); margin-right: 6px; }
+.srch-res small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.srch-res mark { background: var(--warn-soft); color: var(--fg); padding: 0 1px; }
+.srch-res .none { padding: 8px; color: var(--muted); font-size: 13px; }
+.srch-hit { animation: srchflash 2s ease-out; }
+@keyframes srchflash { 0%, 40% { background: var(--warn-soft); } 100% { background: transparent; } }
+@media (max-width: 860px) { .srch { margin: 0 0 8px; } }
+</style>
   <nav class="rail" aria-label="Chapters">
+    <div class="srch"><input id="srch" type="search" placeholder="Search topics… ( / )" aria-label="Search the guide" autocomplete="off"><div class="srch-res" id="srch-res" role="listbox"></div></div>
     <div class="label">Chapters</div>
     <ol id="toc">
       <li class="grp-l" aria-hidden="true">Your notes</li>
@@ -4671,6 +4690,78 @@ Assert.Single(service.GetAll());</pre>
     }, { rootMargin: "-30% 0px -60% 0px" });
     document.querySelectorAll("section.ch[id]").forEach(function (s) { io.observe(s); });
   }
+})();
+</script>
+<script>
+(function () {
+  var box = document.getElementById("srch"), res = document.getElementById("srch-res");
+  if (!box) return;
+  var items = [], n = 0;
+  function txt(el) { return (el.textContent || "").replace(/\s+/g, " ").trim(); }
+  document.querySelectorAll("section.ch[id]").forEach(function (sec) {
+    var noEl = sec.querySelector(".ch-no"), h2 = sec.querySelector("h2");
+    var no = noEl ? txt(noEl) : "", chap = h2 ? txt(h2) : sec.id;
+    var cur = { el: h2 || sec, title: chap, no: no, chap: chap, body: "" };
+    items.push(cur);
+    sec.querySelectorAll("h3, h4, summary, p, li, pre, td, .tag").forEach(function (el) {
+      if (el.tagName === "H3" || el.tagName === "H4" || el.tagName === "SUMMARY") {
+        if (!el.id) el.id = "s" + (++n);
+        cur = { el: el, title: txt(el), no: no, chap: chap, body: "" };
+        items.push(cur);
+      } else if (!el.closest("summary")) {
+        cur.body += " " + txt(el);
+      }
+    });
+  });
+  function esc(t) { return t.replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function mark(t, q) {
+    var i = t.toLowerCase().indexOf(q);
+    if (i < 0) return esc(t);
+    return esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length));
+  }
+  var shown = [], sel = -1;
+  function go(it) {
+    var d = it.el.closest("details");
+    while (d) { d.open = true; d = d.parentElement.closest("details"); }
+    it.el.scrollIntoView({ behavior: "smooth", block: "start" });
+    it.el.classList.remove("srch-hit"); void it.el.offsetWidth; it.el.classList.add("srch-hit");
+    res.classList.remove("open"); box.blur();
+  }
+  function render() {
+    var q = box.value.trim().toLowerCase();
+    sel = -1; shown = [];
+    if (q.length < 2) { res.classList.remove("open"); res.innerHTML = ""; return; }
+    var a = [], b = [];
+    items.forEach(function (it) {
+      if (it.title.toLowerCase().indexOf(q) >= 0) a.push(it);
+      else if (it.body.toLowerCase().indexOf(q) >= 0) b.push(it);
+    });
+    shown = a.concat(b).slice(0, 40);
+    if (!shown.length) { res.innerHTML = '<div class="none">No matches</div>'; res.classList.add("open"); return; }
+    res.innerHTML = shown.map(function (it, i) {
+      var snip = "", j = it.body.toLowerCase().indexOf(q);
+      if (j >= 0) { var st = Math.max(0, j - 40); snip = (st ? "…" : "") + it.body.slice(st, j + q.length + 60) + "…"; }
+      var where = it.title === it.chap ? "Chapter" : it.chap;
+      return '<button type="button" data-i="' + i + '"><b><span class="no">' + esc(it.no) + '</span>' + mark(it.title, q) + '</b><small>' + (snip ? mark(snip, q) : esc(where)) + '</small></button>';
+    }).join("");
+    res.classList.add("open");
+  }
+  function hl() { res.querySelectorAll("button").forEach(function (x, i) { x.classList.toggle("sel", i === sel); if (i === sel) x.scrollIntoView({ block: "nearest" }); }); }
+  box.addEventListener("input", render);
+  box.addEventListener("focus", render);
+  box.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown") { sel = Math.min(sel + 1, shown.length - 1); hl(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); hl(); e.preventDefault(); }
+    else if (e.key === "Enter" && shown.length) { go(shown[sel < 0 ? 0 : sel]); }
+    else if (e.key === "Escape") { res.classList.remove("open"); box.blur(); }
+  });
+  res.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  res.addEventListener("click", function (e) { var t = e.target.closest("button"); if (t) go(shown[+t.dataset.i]); });
+  document.addEventListener("click", function (e) { if (!e.target.closest(".srch")) res.classList.remove("open"); });
+  document.addEventListener("keydown", function (e) {
+    var tag = (document.activeElement || {}).tagName;
+    if ((e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); box.focus(); box.select(); }
+  });
 })();
 </script>
 </body>
