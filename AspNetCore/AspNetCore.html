@@ -617,6 +617,112 @@ td.ok { color: var(--ok); font-weight: 600; } td.no { color: var(--bad); font-we
         </tbody>
       </table></div>
 
+      <h3>2b. One real example, end to end</h3>
+      <p>A Manager in the Angular HR app fills in the "Add employee" form and clicks <b>Save</b>. This is the whole journey: the Angular code, the exact request that goes over the network, the controller that reads each part, and the exact response.</p>
+
+      <div class="file">Step 1 · Angular (employee.service.ts)</div>
+<pre class="cs"><span class="k">createEmployee</span>(emp: <span class="t">CreateEmployee</span>) {
+  <span class="k">return this</span>.http.post&lt;<span class="t">Employee</span>&gt;(
+    <span class="s">'https://hr.contoso.com/api/employees'</span>,
+    emp,                                                        <span class="c">// → body (JSON)</span>
+    {
+      params:  { sendWelcomeEmail: <span class="k">true</span> },                      <span class="c">// → query string</span>
+      headers: { <span class="s">'X-Correlation-Id'</span>: <span class="s">'a1b2c3'</span> }                 <span class="c">// → custom header</span>
+    });                                                         <span class="c">// the auth interceptor adds Authorization</span>
+}</pre>
+
+      <div class="file">Step 2 · The real request on the network (DevTools → Network → Headers / Payload)</div>
+<pre class="out">POST /api/employees?sendWelcomeEmail=true HTTP/1.1
+Host: hr.contoso.com
+Content-Type: application/json
+Accept: application/json, text/plain, */*
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJuYW1lIjoiUmF2aSIsInJvbGUiOiJNYW5hZ2VyIn0.Sfl...
+X-Correlation-Id: a1b2c3
+Origin: http://localhost:4200
+Content-Length: 86
+
+{"name":"Asha Rao","email":"asha.rao@contoso.com","role":"Developer","salary":1200000}</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>What you see</th><th>Which part</th><th>Meaning here</th></tr></thead>
+        <tbody>
+          <tr><td><code>POST</code></td><td>method</td><td>create something</td></tr>
+          <tr><td><code>/api/employees</code></td><td>path</td><td>the employees collection</td></tr>
+          <tr><td><code>?sendWelcomeEmail=true</code></td><td>query string</td><td>an option: also send a welcome mail</td></tr>
+          <tr><td><code>HTTP/1.1</code></td><td>version</td><td>protocol version</td></tr>
+          <tr><td><code>Host</code></td><td>header</td><td>which server</td></tr>
+          <tr><td><code>Content-Type</code></td><td>header</td><td>the body is JSON</td></tr>
+          <tr><td><code>Accept</code></td><td>header</td><td>send JSON back, please</td></tr>
+          <tr><td><code>Authorization</code></td><td>header</td><td>JWT: this is Ravi, a Manager</td></tr>
+          <tr><td><code>X-Correlation-Id</code></td><td>custom header</td><td>id to find this request in the logs</td></tr>
+          <tr><td><code>Origin</code></td><td>header (browser adds it)</td><td>the page's site, used for CORS</td></tr>
+          <tr><td><code>Content-Length</code></td><td>header</td><td>body size in bytes</td></tr>
+          <tr><td>empty line</td><td>separator</td><td>headers end here</td></tr>
+          <tr><td><code>{"name":"Asha Rao",...}</code></td><td>body</td><td>the new employee</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="file">Step 3 · ASP.NET Core reads every part (EmployeesController.cs)</div>
+<pre class="cs">[<span class="t">ApiController</span>]
+[<span class="t">Route</span>(<span class="s">"api/employees"</span>)]                                           <span class="c">// ← path</span>
+<span class="k">public class</span> <span class="t">EmployeesController</span>(<span class="t">IEmployeeService</span> service, <span class="t">ILogger</span>&lt;<span class="t">EmployeesController</span>&gt; logger) : <span class="t">ControllerBase</span>
+{
+    [<span class="t">HttpPost</span>]                                                          <span class="c">// ← method</span>
+    [<span class="t">Authorize</span>(Roles = <span class="s">"Manager"</span>)]                                      <span class="c">// ← checks the Authorization header</span>
+    <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">ActionResult</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; Create(
+        [<span class="t">FromBody</span>]  <span class="t">CreateEmployeeDto</span> dto,                                <span class="c">// ← body</span>
+        [<span class="t">FromQuery</span>] <span class="k">bool</span> sendWelcomeEmail,                               <span class="c">// ← query string</span>
+        [<span class="t">FromHeader</span>(Name = <span class="s">"X-Correlation-Id"</span>)] <span class="k">string</span>? correlationId,   <span class="c">// ← header</span>
+        <span class="t">CancellationToken</span> ct)
+    {
+        <span class="k">var</span> managerName = User.Identity!.Name;                            <span class="c">// "Ravi", read from the JWT</span>
+        logger.LogInformation(<span class="s">"{Manager} creating {Email}, corr {Id}"</span>, managerName, dto.Email, correlationId);
+
+        <span class="k">var</span> created = <span class="k">await</span> service.CreateAsync(dto, sendWelcomeEmail, ct);   <span class="c">// EF Core → SQL Server</span>
+
+        Response.Headers[<span class="s">"X-Correlation-Id"</span>] = correlationId;              <span class="c">// echo it back</span>
+        <span class="k">return</span> CreatedAtAction(<span class="k">nameof</span>(GetById), <span class="k">new</span> { id = created.Id }, created);   <span class="c">// 201 + Location + body</span>
+    }
+
+    [<span class="t">HttpGet</span>(<span class="s">"{id:int}"</span>)]
+    <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">ActionResult</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; GetById(<span class="k">int</span> id, <span class="t">CancellationToken</span> ct)
+        =&gt; <span class="k">await</span> service.GetAsync(id, ct) <span class="k">is</span> { } e ? Ok(e) : NotFound();
+}
+
+<span class="k">public record</span> <span class="t">CreateEmployeeDto</span>(<span class="k">string</span> Name, <span class="k">string</span> Email, <span class="k">string</span> Role, <span class="k">decimal</span> Salary);</pre>
+
+      <div class="file">Step 4 · The real response (DevTools → Response Headers / Response)</div>
+<pre class="out">HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+Location: https://hr.contoso.com/api/employees/42
+X-Correlation-Id: a1b2c3
+Access-Control-Allow-Origin: http://localhost:4200
+Date: Fri, 01 Jan 2027 04:05:12 GMT
+Server: Kestrel
+Content-Length: 97
+
+{"id":42,"name":"Asha Rao","email":"asha.rao@contoso.com","role":"Developer","salary":1200000}</pre>
+      <div class="tbl"><table>
+        <thead><tr><th>What you see</th><th>Which part</th><th>Where it came from</th></tr></thead>
+        <tbody>
+          <tr><td><code>201 Created</code></td><td>status</td><td><code>CreatedAtAction</code></td></tr>
+          <tr><td><code>Location</code></td><td>header</td><td><code>CreatedAtAction</code> built the URL of <code>GetById(42)</code></td></tr>
+          <tr><td><code>X-Correlation-Id</code></td><td>header</td><td>our <code>Response.Headers</code> line</td></tr>
+          <tr><td><code>Access-Control-Allow-Origin</code></td><td>header</td><td>CORS middleware: Angular may read this</td></tr>
+          <tr><td><code>Server: Kestrel</code>, <code>Date</code></td><td>headers</td><td>added by Kestrel</td></tr>
+          <tr><td>JSON body</td><td>body</td><td>the <code>created</code> object, serialized by System.Text.Json</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="note fix"><span class="tag">What if something is wrong?</span><p>No token → <b>401</b>. Ravi is a Developer, not a Manager → <b>403</b>. <code>Content-Type: text/plain</code> → <b>415</b>. <code>"salary": "abc"</code> → <b>400</b> with validation errors ([ApiController] does this automatically). Email already exists → your service throws, the global handler returns <b>409</b>.</p></div>
+
+      <div class="add"><span class="tag">Try it yourself with curl</span>
+<pre class="cs">curl -i -X POST "https://localhost:7001/api/employees?sendWelcomeEmail=true" ^
+  -H "Content-Type: application/json" ^
+  -H "Authorization: Bearer &lt;your token&gt;" ^
+  -H "X-Correlation-Id: a1b2c3" ^
+  -d "{\"name\":\"Asha Rao\",\"email\":\"asha.rao@contoso.com\",\"role\":\"Developer\",\"salary\":1200000}"</pre>
+      <p><code>-i</code> prints the status line and response headers. <code>^</code> continues the line in Windows cmd (use <code>`</code> in PowerShell, <code>\</code> in bash).</p></div>
+
       <h3>3. Anatomy of a response</h3>
       <p>A response has the same shape, but the first line is the <b>status line</b>:</p>
       <div class="hx">
