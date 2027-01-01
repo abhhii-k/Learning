@@ -681,16 +681,19 @@ Content-Length: 86
 
         Response.Headers[<span class="s">"X-Correlation-Id"</span>] = correlationId;              <span class="c">// echo it back</span>
         <span class="k">return</span> CreatedAtAction(<span class="k">nameof</span>(GetById), <span class="k">new</span> { id = created.Id }, created);   <span class="c">// 201 + Location + body</span>
+        <span class="c">//                     ▲ route of      ▲ anonymous object    ▲ body
+        //                     GetById       id = 42 fills {id}
+        // → Location: https://hr.contoso.com/api/employees/42   (GetById is NOT called)</span>
     }
 
-    [<span class="t">HttpGet</span>(<span class="s">"{id:int}"</span>)]
+    [<span class="t">HttpGet</span>(<span class="s">"{id:int}"</span>)]                  <span class="c">// ← {id} slot: filled from new { id = created.Id }</span>
     <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">ActionResult</span>&lt;<span class="t">EmployeeDto</span>&gt;&gt; GetById(<span class="k">int</span> id, <span class="t">CancellationToken</span> ct)
         =&gt; <span class="k">await</span> service.GetAsync(id, ct) <span class="k">is</span> { } e ? Ok(e) : NotFound();
 }
 
 <span class="k">public record</span> <span class="t">CreateEmployeeDto</span>(<span class="k">string</span> Name, <span class="k">string</span> Email, <span class="k">string</span> Role, <span class="k">decimal</span> Salary);</pre>
 
-      <div class="note key"><span class="tag">What is CreatedAtAction(nameof(GetById), ...)?</span><p>After creating employee 42, a good API tells the client <b>where to find it</b>. <code>CreatedAtAction</code> returns <b>201 Created</b> and builds the <code>Location</code> header by looking up the route of another action, here <code>GetById</code> (<code>api/employees/{id}</code>) with <code>id = 42</code> → <code>https://hr.contoso.com/api/employees/42</code>. GetById is <b>not called</b>; only its route is used. <code>nameof(GetById)</code> is C# that turns the method name into the string <code>"GetById"</code> at compile time, so a rename updates it and a typo fails to compile, unlike a hard-coded <code>"GetById"</code>. The 3 arguments: action name, route values <code>new { id = created.Id }</code>, and the body (<code>created</code>).</p></div>
+      <div class="note key"><span class="tag">What is CreatedAtAction(nameof(GetById), ...)?</span><p>After creating employee 42, a good API tells the client <b>where to find it</b>. <code>CreatedAtAction</code> returns <b>201 Created</b> and builds the <code>Location</code> header by looking up the route of another action, here <code>GetById</code> (<code>api/employees/{id}</code>) with <code>id = 42</code> → <code>https://hr.contoso.com/api/employees/42</code>. GetById is <b>not called</b>; only its route is used. <code>nameof(GetById)</code> is C# that turns the method name into the string <code>"GetById"</code> at compile time, so a rename updates it and a typo fails to compile, unlike a hard-coded <code>"GetById"</code>. The 3 arguments: action name, route values, and the body (<code>created</code>).</p><p style="margin-top:8px"><code>new { id = created.Id }</code> is an <b>anonymous object</b> (an object with no class name, made just to carry values). ASP.NET Core takes the <code>id</code> property from it and puts it into GetById's <code>{id}</code> slot. The property name must match the slot name: <code>new { employeeId = 42 }</code> would not fill <code>{id}</code>, and you get "No route matches the supplied values".</p></div>
 
       <div class="file">Step 4 · The real response (DevTools → Response Headers / Response)</div>
 <pre class="out">HTTP/1.1 201 Created
